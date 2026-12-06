@@ -114,8 +114,9 @@ describe('settings screen', () => {
     const controller = makeController()
     render(<SettingsPage controller={controller} />)
 
-    await user.click(screen.getByRole('switch', { name: 'Gentle notifications' }))
+    await user.click(screen.getByRole('switch', { name: 'Interval notifications' }))
 
     expect(controller.setNotificationsEnabled).toHaveBeenCalledWith(false)
+    expect(screen.getByText('Get a system notification with sound when each work or break interval ends.')).toBeTruthy()
   })
 })

@@ -188,9 +188,9 @@ export function SettingsPage({ controller, blockingApi: suppliedBlockingApi, ret
 
       <section className="preferences-panel card-panel">
         <h2>The app adapts to you</h2>
-        <div className="preference-row"><div><strong>Gentle notifications</strong><small>Get a system notification when each work or break interval ends.</small></div>
+        <div className="preference-row"><div><strong>Interval notifications</strong><small>Get a system notification with sound when each work or break interval ends.</small></div>
           <button type="button" className={`toggle-switch${settings?.notificationsEnabled ? ' on' : ''}`} role="switch"
-            aria-checked={settings?.notificationsEnabled ?? false} aria-label="Gentle notifications" disabled={!settings || pending}
+            aria-checked={settings?.notificationsEnabled ?? false} aria-label="Interval notifications" disabled={!settings || pending}
             onClick={() => void controller.setNotificationsEnabled(!settings?.notificationsEnabled).catch(() => {})}><span /></button></div>
         <div className="preference-row theme-preference-row"><div><strong>Application Theme</strong><small>Your focus space, looking the way you like.</small></div>
           <select className="outlined-control theme-select" aria-label="Application Theme" disabled={!settings || pending}

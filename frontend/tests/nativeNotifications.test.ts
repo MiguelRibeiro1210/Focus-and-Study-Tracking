@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const notificationMocks = vi.hoisted(() => ({
   isPermissionGranted: vi.fn().mockResolvedValue(true),
@@ -24,6 +24,11 @@ import {
   sendIntervalCompletionNotificationIfEnabled,
   type NotificationPermissionPort,
 } from '../src/api/nativeNotifications'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
 
 describe('interval completion notifications', () => {
   it.each([
@@ -64,7 +69,42 @@ describe('interval completion notifications', () => {
       title: 'Focus interval complete',
       body: expect.any(String),
       icon: '/opt/focusdesktop/resources/notification-icon.png',
+      sound: 'complete',
     })
+  })
+
+  it.each([
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Default'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Ping'],
+    ['Mozilla/5.0 (X11; Linux x86_64)', 'complete'],
+  ])('requests the native interval sound for %s', async (userAgent, sound) => {
+    vi.stubGlobal('navigator', { userAgent })
+
+    await sendIntervalCompletionNotification('SHORT_BREAK')
+
+    expect(notificationMocks.sendNotification).toHaveBeenCalledExactlyOnceWith({
+      title: 'Short break complete', body: expect.any(String),
+      icon: '/opt/focusdesktop/resources/notification-icon.png', sound,
+    })
+  })
+
+  it('retains sound when the packaged icon cannot be resolved', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Macintosh' })
+    notificationMocks.resourceDir.mockRejectedValueOnce(new Error('unavailable icon'))
+
+    await sendIntervalCompletionNotification('LONG_BREAK')
+
+    expect(notificationMocks.sendNotification).toHaveBeenCalledExactlyOnceWith({
+      title: 'Long break complete', body: expect.any(String), sound: 'Ping',
+    })
+  })
+
+  it('does not request a notification or sound when native permission is denied', async () => {
+    notificationMocks.isPermissionGranted.mockResolvedValueOnce(false)
+
+    await sendIntervalCompletionNotification('WORK')
+
+    expect(notificationMocks.sendNotification).not.toHaveBeenCalled()
   })
 
   it('suppresses delivery immediately when the saved preference is disabled', async () => {
@@ -73,5 +113,6 @@ describe('interval completion notifications', () => {
     await sendIntervalCompletionNotificationIfEnabled('WORK', enabled)
 
     expect(enabled).toHaveBeenCalledOnce()
+    expect(notificationMocks.sendNotification).not.toHaveBeenCalled()
   })
 })

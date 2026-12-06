@@ -709,8 +709,9 @@ snapshot.
    calls the OS permission request again if needed. It saves `true` only after
    permission is granted; if denied, it keeps the setting off. Whether another
    system prompt appears after an earlier denial is controlled by the OS.
-4. Turning notifications off saves `false` and suppresses interval notifications
-   immediately.
+4. **Interval notifications** controls the system message and its short system
+   sound together. Turning it off saves `false` and suppresses both immediately.
+   OS mute/quiet settings and notification-daemon capabilities can suppress sound.
 
 ### Extensions
 

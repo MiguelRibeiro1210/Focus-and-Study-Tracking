@@ -232,6 +232,19 @@ The ordinary packaged network guard runs with website consent off. Consented
 proxy tests separately permit only request-driven forwarding; adapter mocks do
 not establish native coverage or prove all browsing is protected.
 
+### Interval notification sound
+
+Frontend tests verify one native request carrying the appropriate system sound
+(Windows Default, macOS Ping, Linux complete), retained sound when icon lookup
+fails, no delivery with denied permission/disabled preferences, and the renamed
+Settings control. The plugin is already installed; no backend, schema, or
+additional audio player is introduced.
+
+For packaged native acceptance, finish a work interval and each break type,
+confirm one notification/chime, then disable **Interval notifications** and
+confirm neither is requested. Check muted/quiet mode and the local notification
+daemon separately; mocked frontend calls do not prove audible hardware playback.
+
 ## 11. Related documents
 
 - [Functional requirements](../requirements/FunctionalRequirements.md)

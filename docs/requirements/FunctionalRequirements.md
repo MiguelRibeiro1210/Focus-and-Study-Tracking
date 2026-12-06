@@ -191,6 +191,11 @@ Every requirement is traced to a use case and to the project board in
 - Retention must be between 7 and 3650 days, or "keep forever".
 - Settings omits the static “Fewer clicks, more focus” shortcut section
   (UI correction requested 2026-12-06).
+- The **Interval notifications** setting controls both the native notification
+  and its requested short system sound: Windows Default, macOS Ping, Linux
+  freedesktop complete. No separate sound preference or database change is
+  introduced. Muting, Do Not Disturb and notification-daemon support can suppress
+  sound. Browser preview uses the browser/OS notification behavior.
 - Native system notifications cover each completed work, short-break and
   long-break interval, but not a separate `session.completed` event. The
   desktop app sends them even while its window is focused; the operating

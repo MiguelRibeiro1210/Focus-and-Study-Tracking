@@ -17,6 +17,15 @@ export interface NotificationPermissionPort {
 
 let permissionRequest: Promise<NotificationPermission> | undefined
 
+// The installed desktop plugin forwards sound names to native notification APIs.
+// Use system names rather than custom paths (Linux expects an XDG theme name).
+function intervalNotificationSound(): string {
+  const agent = navigator.userAgent
+  if (/Windows/i.test(agent)) return 'Default'
+  if (/Macintosh|Mac OS X/i.test(agent)) return 'Ping'
+  return 'complete'
+}
+
 const systemNotifications: NotificationPermissionPort = {
   ensurePermission() {
     if (permissionRequest) return permissionRequest
@@ -39,11 +48,12 @@ const systemNotifications: NotificationPermissionPort = {
   },
   async send(title, body) {
     if (isDesktopShell()) {
+      const sound = intervalNotificationSound()
       try {
         const icon = await join(await resourceDir(), 'notification-icon.png')
-        await sendNotification({ title, body, icon })
+        await sendNotification({ title, body, icon, sound })
       } catch {
-        await sendNotification({ title, body })
+        await sendNotification({ title, body, sound })
       }
       return
     }

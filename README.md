@@ -39,7 +39,7 @@ FocusDesktop is an open-source desktop app for focused work and study. Plan work
 - **Session-bound protection.** With your permission, FocusDesktop temporarily suspends matching applications and blocks matching website requests during running work intervals. Pauses, breaks, and session completion release active restrictions. Saving a rule alone does not enable protection.
 - **Distraction history.** Review recorded detections, warnings, and enforcement outcomes without treating an attempted block as a successful one.
 - **Local data controls.** Export data as JSON or a ZIP of CSV files, configure history retention, clean expired history, or delete data through explicit confirmation.
-- **Desktop notifications.** Receive interval-completion notifications when OS permission and notification settings allow them.
+- **Desktop notifications.** Receive interval-completion notifications with a short system sound when OS permission, sound settings, and notification support allow them.
 
 ## Tech stack and architecture
 
