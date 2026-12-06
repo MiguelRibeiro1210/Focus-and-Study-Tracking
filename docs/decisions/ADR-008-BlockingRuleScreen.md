@@ -48,6 +48,13 @@ failed saves/toggles/deletes, confirmation and pending controls. Run frontend
 Vitest, build and lint; inspect the final diff before updating the board.
 The existing management sequence/SSD flows remain unchanged.
 
+## Form alignment correction (2026-12-06)
+
+Website and application editors align labels and controls at the top of each
+responsive grid row. Inputs and selects have a consistent height; helper text
+stays below its control without stretching adjacent fields. The installed-app
+chooser aligns with the controls, and Enabled occupies a separate row.
+
 ## Implementation verification
 
 Implemented on 2026-11-26. Frontend Vitest passes 91 tests, including six

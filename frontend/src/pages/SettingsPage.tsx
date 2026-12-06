@@ -221,12 +221,6 @@ export function SettingsPage({ controller, blockingApi: suppliedBlockingApi, ret
           </div></div>
       </section>
 
-      <section className="shortcuts-panel card-panel">
-        <h2>Fewer clicks, more focus</h2>
-        <div className="shortcut-row"><span>Start or pause session</span><kbd>Space</kbd></div>
-        <div className="shortcut-row"><span>Exit full screen</span><kbd>Esc</kbd></div>
-        <p>Your preferences are saved automatically.</p>
-      </section>
     </div>
 
     <aside className="settings-side-column">

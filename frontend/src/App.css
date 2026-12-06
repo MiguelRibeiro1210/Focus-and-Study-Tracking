@@ -131,15 +131,17 @@
 .protection-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border: 1px solid #b7c7bb; border-radius: 8px; }
 .protection-feedback button { margin-left: auto; padding: 5px; border: 1px solid #b7c7bb; border-radius: 5px; background: transparent; color: inherit; }
 .rule-editor { padding: 20px; }
-.rule-editor fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-top: 16px; padding: 0; border: 0; }
-.rule-editor label { display: grid; gap: 7px; font-size: 12px; }
-.rule-editor input:not([type="checkbox"]), .rule-editor select { width: 100%; min-height: 38px; padding: 8px; border: 1px solid #b7c7bb; border-radius: 6px; background: inherit; color: inherit; font: inherit; }
+.rule-editor fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; align-items: start; margin-top: 16px; padding: 0; border: 0; }
+.rule-editor label { display: flex; min-width: 0; flex-direction: column; gap: 7px; font-size: 12px; line-height: 18px; }
+.rule-editor input:not([type="checkbox"]), .rule-editor select { width: 100%; height: 40px; padding: 8px; border: 1px solid #b7c7bb; border-radius: 6px; background: inherit; color: inherit; font: inherit; }
+.rule-editor .rule-app-chooser { height: 40px; margin-top: 25px; padding: 0 12px; border: 1px solid #b7c7bb; border-radius: 6px; background: inherit; color: inherit; font: inherit; font-size: 12px; }
+.rule-editor .rule-enabled { grid-column: 1 / -1; flex-direction: row; }
 .rule-editor small { color: #69766c; }
 .application-picker { margin-top: 16px; }
 .application-picker-tools { display: flex; gap: 12px; align-items: center; }
 .application-picker-tools input { flex: 1; min-width: 0; }
 .application-picker-list { max-height: 360px; overflow-y: auto; margin: 16px 0; padding: 0; list-style: none; border: 1px solid #b7c7bb; border-radius: 8px; }
-.rule-editor .application-picker-row { display: flex; align-items: center; gap: 12px; padding: 12px; cursor: pointer; border-bottom: 1px solid #b7c7bb55; }
+.rule-editor .application-picker-row { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px; cursor: pointer; border-bottom: 1px solid #b7c7bb55; }
 .application-picker-row > span:last-child { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .application-picker-row input { flex: none; width: 18px; height: 18px; accent-color: #3c7050; }
 .application-picker-row.unavailable { opacity: .65; cursor: default; }
@@ -303,7 +305,7 @@
 .daily-goal-setting small { margin-top: 5px; color: #69766c; font-size: 10px; }
 .daily-goal-setting .outlined-control { min-width: 152px; }
 .preferences-panel { min-height: 276px; padding: 20px 23px 12px; }
-.preferences-panel h2, .shortcuts-panel h2 { margin-bottom: 12px; }
+.preferences-panel h2 { margin-bottom: 12px; }
 .preference-row { display: flex; min-height: 65px; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #e3e8df; }
 .preference-row:last-child { border-bottom: 0; }
 .preference-row strong, .preference-row small { display: block; }
@@ -312,10 +314,6 @@
 .theme-preference-row { min-height: 65px; }
 .theme-select { min-width: 132px; min-height: 32px; justify-content: space-between; padding: 0 13px; color: #245644; font-size: 10px; }
 .theme-select, .daily-goal-select { font: inherit; }
-.shortcuts-panel { min-height: 142px; padding: 18px 23px 10px; }
-.shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) 94px minmax(0, 1fr); min-height: 40px; align-items: center; border-bottom: 1px solid #e3e8df; color: #69766c; font-size: 11px; }
-.shortcut-row kbd { justify-self: center; min-width: 94px; padding: 10px 12px; border: 1px solid #e3e8df; border-radius: 7px; color: #245644; font: inherit; text-align: center; }
-.shortcuts-panel > p { margin: 10px 0 0; color: #69766c; font-size: 9px; }
 .privacy-panel { min-height: 324px; padding: 25px 24px 18px; border-radius: 14px; background: #eaf0df; }
 .privacy-panel > img { display: block; width: 24px; height: 24px; }
 .privacy-panel h2 { margin-top: 22px; font-size: 22px; line-height: 1.35; }
@@ -446,8 +444,6 @@ html[data-theme="DARK"] .stat-card small, html[data-theme="DARK"] .stat-card sma
 html[data-theme="DARK"] .saved-profiles-heading p, html[data-theme="DARK"] .saved-profiles-heading p,
 html[data-theme="DARK"] .saved-profile-row small, html[data-theme="DARK"] .saved-profile-row small,
 html[data-theme="DARK"] .preference-row small, html[data-theme="DARK"] .preference-row small,
-html[data-theme="DARK"] .shortcut-row, html[data-theme="DARK"] .shortcut-row,
-html[data-theme="DARK"] .shortcuts-panel > p, html[data-theme="DARK"] .shortcuts-panel > p,
 html[data-theme="DARK"] .storage-label, html[data-theme="DARK"] .storage-label,
 html[data-theme="DARK"] .profile-form-hint, html[data-theme="DARK"] .profile-form-hint,
 html[data-theme="DARK"] .profile-form-field, html[data-theme="DARK"] .profile-form-field,
@@ -466,8 +462,7 @@ html[data-theme="DARK"] .privacy-panel > p, html[data-theme="DARK"] .privacy-pan
 html[data-theme="DARK"] .preference-row, html[data-theme="DARK"] .preference-row,
 html[data-theme="DARK"] .daily-goal-setting, html[data-theme="DARK"] .daily-goal-setting,
 html[data-theme="DARK"] .recent-row, html[data-theme="DARK"] .recent-row,
-html[data-theme="DARK"] .history-row, html[data-theme="DARK"] .history-row,
-html[data-theme="DARK"] .shortcut-row, html[data-theme="DARK"] .shortcut-row { border-color: var(--theme-border); }
+html[data-theme="DARK"] .history-row, html[data-theme="DARK"] .history-row { border-color: var(--theme-border); }
 html[data-theme="DARK"] .goal-progress, html[data-theme="DARK"] .goal-progress { background: #46543b; }
 html[data-theme="DARK"] .project-field:disabled, html[data-theme="DARK"] .project-field:disabled { background: #29352e; }
 html[data-theme="DARK"] .button-secondary, html[data-theme="DARK"] .button-secondary { border-color: var(--theme-border); background: var(--theme-surface-soft); color: var(--theme-text); }
@@ -554,8 +549,6 @@ html[data-theme="DARK"] .outlined-control, html[data-theme="DARK"] .outlined-con
   .saved-profile-row small { max-width: 220px; line-height: 1.4; }
   .profile-action { min-width: 90px; }
   .daily-goal-setting .outlined-control { min-width: 108px; }
-  .shortcut-row { grid-template-columns: minmax(0, 1fr) 78px; }
-  .shortcut-row kbd { min-width: 72px; }
   .dialog-actions { flex-direction: column-reverse; }
 }
 

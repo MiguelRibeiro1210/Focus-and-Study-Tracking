@@ -187,6 +187,8 @@ Every requirement is traced to a use case and to the project board in
   session, deletes all personal data and recreates default settings and starter
   profiles. The data-folder action opens the local application-data directory.
 - Retention must be between 7 and 3650 days, or "keep forever".
+- Settings omits the static “Fewer clicks, more focus” shortcut section
+  (UI correction requested 2026-12-06).
 - Native system notifications cover each completed work, short-break and
   long-break interval, but not a separate `session.completed` event. The
   desktop app sends them even while its window is focused; the operating
