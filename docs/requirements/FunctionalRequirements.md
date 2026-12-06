@@ -84,6 +84,8 @@ Every requirement is traced to a use case and to the project board in
   complete export support, including analytics, remains a later requirement.
   Session detail, streaks and distraction counts are outside the history-list
   slice.
+- History date labels use English to match the current application language,
+  including chart weekdays and the best-day card, while retaining local times.
 
 ## 3. Streaks
 

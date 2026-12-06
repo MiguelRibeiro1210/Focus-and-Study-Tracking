@@ -47,7 +47,7 @@ export function validateLocalDateRange(from: string, to: string): string | null 
 }
 
 export function formatHistoryDateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat('en', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value))

@@ -45,6 +45,27 @@ function makeAnalytics(overrides: Partial<AnalyticsSummary> = {}): AnalyticsSumm
 }
 
 describe('history page', () => {
+  it('uses English for best-day, chart and session dates regardless of the default locale', async () => {
+    const NativeDateTimeFormat = Intl.DateTimeFormat
+    const formatter = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locale, options) {
+      return new NativeDateTimeFormat(locale ?? 'pt-PT', options)
+    })
+    try {
+      const api = {
+        getSessionHistory: vi.fn().mockResolvedValue(makePage([makeItem()])),
+        getAnalyticsSummary: vi.fn().mockResolvedValue(makeAnalytics()),
+      }
+      render(<HistoryPage api={api} />)
+      expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeTruthy()
+      expect(screen.getByText('Wed, 11')).toBeTruthy()
+      expect(screen.getByRole('img', { name: /Weekly focus time: Wed/ })).toBeTruthy()
+      expect(formatter.mock.calls.length).toBeGreaterThan(0)
+      expect(formatter.mock.calls.every(([locale]) => locale === 'en')).toBe(true)
+    } finally {
+      formatter.mockRestore()
+    }
+  })
+
   it('loads and renders paged session summaries with local date and focus duration', async () => {
     const api = {
       getSessionHistory: vi.fn().mockResolvedValue(makePage([makeItem()])),

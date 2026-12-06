@@ -169,7 +169,7 @@ export function HistoryPage({ api = sessionApi }: HistoryPageProps) {
       <div className="history-insights-grid">
         <section className="history-rhythm card-panel" aria-labelledby="rhythm-heading">
           <div className="history-insight-heading"><h2 id="rhythm-heading">Your rhythm {customRange ? 'in this range' : 'this week'}</h2><span>Focus time</span></div>
-          {dashboardLoading || dashboardError ? <p className="history-chart-empty" role="status">{dashboardLoading ? 'Loading focus time…' : 'Focus time could not be loaded.'}</p> : <div className="history-chart" role="img" aria-label={`${customRange ? 'Selected-range' : 'Weekly'} focus time: ${dashboard.week.map((day) => `${new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(day.date)} ${formatDashboardDuration(day.focusSeconds)}`).join(', ')}`}>
+          {dashboardLoading || dashboardError ? <p className="history-chart-empty" role="status">{dashboardLoading ? 'Loading focus time…' : 'Focus time could not be loaded.'}</p> : <div className="history-chart" role="img" aria-label={`${customRange ? 'Selected-range' : 'Weekly'} focus time: ${dashboard.week.map((day) => `${new Intl.DateTimeFormat('en', { weekday: 'short' }).format(day.date)} ${formatDashboardDuration(day.focusSeconds)}`).join(', ')}`}>
             <div className="chart-axis"><span>{formatDashboardDuration(Math.max(7200, ...dashboard.week.map((day) => day.focusSeconds)))}</span><span>{formatDashboardDuration(Math.max(3600, ...dashboard.week.map((day) => day.focusSeconds)) / 2)}</span><span>0</span></div>
             <div className="chart-bars" style={{ gridTemplateColumns: `repeat(${Math.max(dashboard.week.length, 1)}, minmax(0, 1fr))` }}>{dashboard.week.map((day) => {
               const max = Math.max(7200, ...dashboard.week.map((entry) => entry.focusSeconds))
@@ -177,7 +177,7 @@ export function HistoryPage({ api = sessionApi }: HistoryPageProps) {
               const todayBar = day.date.toDateString() === today.toDateString()
               return <div className="chart-day" key={day.date.toISOString()}>
                 <div className="chart-track"><span className={`chart-bar${todayBar ? ' today' : ''}`} style={{ height: `${height}%` }} /></div>
-                <small>{new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(day.date)}, {day.date.getDate()}</small>
+                <small>{new Intl.DateTimeFormat('en', { weekday: 'short' }).format(day.date)}, {day.date.getDate()}</small>
               </div>
             })}</div>
           </div>}
@@ -186,7 +186,7 @@ export function HistoryPage({ api = sessionApi }: HistoryPageProps) {
         <aside className="history-best-day" aria-label="Best day">
           <span>YOUR BEST DAY</span>
           {dashboardLoading ? <p className="history-best-empty">Loading…</p> : dashboardError ? <p className="history-best-empty">Best day could not be loaded.</p> : dashboard.bestDay ? <>
-            <h2>{dashboard.bestDay.date.toDateString() === today.toDateString() ? 'Today, you made room for what matters.' : new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(dashboard.bestDay.date)}</h2>
+            <h2>{dashboard.bestDay.date.toDateString() === today.toDateString() ? 'Today, you made room for what matters.' : new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric' }).format(dashboard.bestDay.date)}</h2>
             <strong>{formatDashboardDuration(dashboard.bestDay.focusSeconds)}</strong>
             <small>of focus · {dashboard.bestDay.sessionCount} {dashboard.bestDay.sessionCount === 1 ? 'session' : 'sessions'}</small>
             <p>Consistency, not perfection.</p>
