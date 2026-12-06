@@ -18,6 +18,10 @@ public final class ProxySettingsGuardian {
         run(store, args, leaseMs, System.in, System.out);
     }
     static void run(OwnedProxySettings.Store store, String[] args, long leaseMs, InputStream source, PrintStream response) throws Exception {
+        run(store, args, leaseMs, source, response, System::nanoTime);
+    }
+    static void run(OwnedProxySettings.Store store, String[] args, long leaseMs, InputStream source,
+                    PrintStream response, java.util.function.LongSupplier nanoTime) throws Exception {
         long parent = Long.parseLong(args[1]); long started = Long.parseLong(args[2]);
         var reads = Executors.newSingleThreadExecutor(task -> { var thread = new Thread(task, "proxy-settings-input"); thread.setDaemon(true); return thread; });
         var reader = new BufferedReader(new InputStreamReader(source, java.nio.charset.StandardCharsets.UTF_8));
@@ -29,6 +33,8 @@ public final class ProxySettingsGuardian {
             try {
                 settings.restore();
                 if (!args[3].equals("RECOVER")) settings.apply(args[3]);
+                long verificationInterval = TimeUnit.MILLISECONDS.toNanos(store.verificationIntervalMillis());
+                long lastVerified = nanoTime.getAsLong(); // apply() already confirmed native settings.
                 response.println("READY"); response.flush();
                 while (ProcessHandle.of(parent).filter(process -> process.isAlive()
                         && process.info().startInstant().map(time -> time.toEpochMilli() == started).orElse(false)).isPresent()) {
@@ -37,8 +43,12 @@ public final class ProxySettingsGuardian {
                     catch (TimeoutException exception) { break; }
                     if (command == null || command.equals("QUIT")) break;
                     if (!command.equals("PING")) throw new IOException("Invalid command");
-                    if (!args[3].equals("RECOVER") && !settings.isApplied()) {
-                        response.println("CHANGED"); response.flush(); break;
+                    long now = nanoTime.getAsLong();
+                    if (!args[3].equals("RECOVER") && now - lastVerified >= verificationInterval) {
+                        if (!settings.isApplied()) {
+                            response.println("CHANGED"); response.flush(); break;
+                        }
+                        lastVerified = nanoTime.getAsLong();
                     }
                     response.println("OK"); response.flush();
                 }

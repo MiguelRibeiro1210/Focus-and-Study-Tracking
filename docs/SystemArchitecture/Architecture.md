@@ -142,6 +142,17 @@ manual recovery limits are recorded in [ADR-010](../decisions/ADR-010-Applicatio
 Packaged Unix helpers use the bundled Java runtime and Spring Boot
 PropertiesLauncher; Windows uses system PowerShell.
 
+### Windows setup responsiveness
+
+Local API waits run on a dedicated Tauri blocking worker, never on the UI or
+async executor thread. Windows setup reads system PAC/manual-proxy state and
+all user/machine browser policy conflicts in one bounded PowerShell process.
+Guardian heartbeats retain the 15-second recovery lease independently of native
+ownership checks. Windows revalidates registry ownership at most once per five
+seconds using a monotonic clock; detecting a user's settings change can take
+that interval plus native-query time. Apply and restoration still perform fresh
+readback; disabling or EOF does not wait for the ownership-check interval.
+
 ### 4.5 Website routing and restoration
 
 The proxy validates HTTP authority/framing and HTTPS CONNECT authorities with

@@ -12,6 +12,7 @@ final class OwnedProxySettings implements AutoCloseable {
         List<Change> prepare(String pacUrl);
         String read(String key);
         void write(String key, String value);
+        default long verificationIntervalMillis() { return 0; }
         default boolean independentSettings() { return false; }
         default Map<String, String> readAll(List<String> keys) {
             var values = new LinkedHashMap<String, String>(); keys.forEach(key -> values.put(key, read(key))); return values;

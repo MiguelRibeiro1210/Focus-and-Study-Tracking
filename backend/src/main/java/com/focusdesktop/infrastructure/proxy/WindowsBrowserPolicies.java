@@ -13,6 +13,7 @@ final class WindowsBrowserPolicies implements OwnedProxySettings.Store {
     private final NativeProxySettings system;
     WindowsBrowserPolicies() { this(arguments -> NativeCommands.execute(arguments, true)); }
     WindowsBrowserPolicies(NativeCommands commands) { this.commands = commands; system = new NativeProxySettings("Windows", commands); }
+    @Override public long verificationIntervalMillis() { return 5000; }
     @Override public boolean independentSettings() { return true; }
     @Override public Map<String, String> readAll(List<String> keys) {
         StringBuilder script = new StringBuilder("$values=[ordered]@{}; ");
@@ -59,16 +60,30 @@ final class WindowsBrowserPolicies implements OwnedProxySettings.Store {
     }
     @Override public List<OwnedProxySettings.Change> prepare(String pac) {
         BrowserProxyPolicy.pac(pac);
-        var changes = new ArrayList<>(system.prepare(pac));
+        StringBuilder script = new StringBuilder("$p=Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'; "
+                + "$manual=($p.ProxyEnable -eq 1 -or $p.AutoDetect -eq 1); "
+                + "$before='__ABSENT__'; if($null -ne $p.AutoConfigURL){$before=[string]$p.AutoConfigURL}; $conflict=$false; ");
         for (String browser : List.of("brave", "chrome", "chromium", "edge", "firefox")) {
-            String key = "windows-policy:" + browser;
             for (String hive : List.of("HKCU", "HKLM")) {
                 String path = hive + ":\\" + KEYS.get(browser);
                 String filter = browser.equals("firefox") ? "$true" : "$_.Name -in @('ProxySettings','ProxyMode','ProxyPacUrl','ProxyServer','ProxyBypassList','ProxyServerMode')";
-                String found = shell("if(Test-Path -LiteralPath '" + path + "'){ $p=Get-ItemProperty -LiteralPath '" + path
-                        + "'; if(@($p.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' -and (" + filter + ") }).Count -gt 0){'CONFLICT'} }");
-                if (found.equals("CONFLICT")) throw new IllegalStateException("Existing browser proxy policy must be preserved");
+                script.append("if(Test-Path -LiteralPath '").append(path).append("'){$p=Get-ItemProperty -LiteralPath '")
+                        .append(path).append("'; if(@($p.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' -and (")
+                        .append(filter).append(") }).Count -gt 0){$conflict=$true}}; ");
             }
+        }
+        script.append("ConvertTo-Json -Compress -InputObject @{manualProxy=$manual; pac=$before; policyConflict=$conflict}");
+        var snapshot = BrowserProxyPolicy.parse(shell(script.toString()));
+        if (!snapshot.path("manualProxy").isBoolean() || !snapshot.path("pac").isTextual()
+                || !snapshot.path("policyConflict").isBoolean()) throw new IllegalStateException("Invalid registry preparation snapshot");
+        String before = snapshot.get("pac").asText();
+        if (snapshot.get("manualProxy").asBoolean() || !Set.of("", BrowserProxyPolicy.ABSENT).contains(before))
+            throw new IllegalStateException("An existing proxy configuration must be preserved");
+        if (snapshot.get("policyConflict").asBoolean()) throw new IllegalStateException("Existing browser proxy policy must be preserved");
+        var changes = new ArrayList<OwnedProxySettings.Change>();
+        changes.add(new OwnedProxySettings.Change("windows-pac", before, pac));
+        for (String browser : List.of("brave", "chrome", "chromium", "edge", "firefox")) {
+            String key = "windows-policy:" + browser;
             String applied = browser.equals("firefox") ? canonical("{\"Mode\":\"autoConfig\",\"AutoConfigURL\":\"" + pac + "\",\"Locked\":1}")
                     : BrowserProxyPolicy.parse(BrowserProxyPolicy.chromium(pac)).get("ProxySettings").toString();
             changes.add(new OwnedProxySettings.Change(key, BrowserProxyPolicy.ABSENT, applied));

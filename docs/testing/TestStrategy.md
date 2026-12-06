@@ -245,6 +245,22 @@ confirm one notification/chime, then disable **Interval notifications** and
 confirm neither is requested. Check muted/quiet mode and the local notification
 daemon separately; mocked frontend calls do not prove audible hardware playback.
 
+### Windows website-setup responsiveness regression
+
+`WindowsBrowserPoliciesTest` checks that setup inspects both user/machine proxy
+conflicts with one bounded process and refuses malformed/occupied snapshots
+before writes. Guardian tests use an injected monotonic clock to verify cheap
+heartbeats, ownership revalidation at five seconds, user-change preservation,
+and EOF/lease restoration without waiting for the registry-check interval.
+
+The Rust loopback fixture deliberately holds a website setup response open,
+asserts the request future yields on its first poll, and completes another
+API request before releasing setup. It also checks bearer/origin headers,
+JSON responses and bodyless responses. Run `cargo test --lib --locked` from
+`frontend/src-tauri/`; packaging CI runs it on every platform. These checks
+exercise worker dispatch and scripted Windows contracts; a rebuilt Windows
+installer still needs the user's native freeze reproduction retested.
+
 ## 11. Related documents
 
 - [Functional requirements](../requirements/FunctionalRequirements.md)

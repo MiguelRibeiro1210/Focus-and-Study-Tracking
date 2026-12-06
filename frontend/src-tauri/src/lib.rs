@@ -666,11 +666,43 @@ fn retry_backend(
 }
 
 #[tauri::command]
-fn api_request(
+async fn api_request(
     method: String,
     path: String,
     body: Option<serde_json::Value>,
     supervisor: State<'_, Arc<BackendSupervisor>>,
+) -> Result<NativeHttpResponse, String> {
+    request_from_worker(
+        method,
+        path,
+        body,
+        Arc::clone(supervisor.inner()),
+        API_BASE.to_owned(),
+    )
+    .await
+}
+
+async fn request_from_worker(
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+    supervisor: Arc<BackendSupervisor>,
+    api_base: String,
+) -> Result<NativeHttpResponse, String> {
+    // Blocking reqwest must run off both the UI thread and the async executor.
+    tauri::async_runtime::spawn_blocking(move || {
+        api_request_blocking(method, path, body, &supervisor, &api_base)
+    })
+    .await
+    .map_err(|_| "The local API request worker failed. Retry the action.".to_owned())?
+}
+
+fn api_request_blocking(
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+    supervisor: &BackendSupervisor,
+    api_base: &str,
 ) -> Result<NativeHttpResponse, String> {
     if supervisor.status().phase != "ready" {
         return Err("The local API is not ready yet.".to_owned());
@@ -686,18 +718,19 @@ fn api_request(
         "DELETE" => reqwest::Method::DELETE,
         _ => return Err("Unsupported API method".to_owned()),
     };
-    let token = api_token(&supervisor)?;
+    let token = api_token(supervisor)?;
     let timeout = if path == "/api/v1/website-protection" && method == reqwest::Method::PATCH {
         Duration::from_secs(180)
     } else {
         Duration::from_secs(15)
     };
     let client = Client::builder()
+        .no_proxy() // Local API traffic must stay independent of browser/system proxy setup.
         .timeout(timeout)
         .build()
         .map_err(|e| e.to_string())?;
     let mut request = client
-        .request(method, format!("{API_BASE}{path}"))
+        .request(method, format!("{api_base}{path}"))
         .bearer_auth(token)
         .header("Origin", "tauri://localhost")
         .header("Accept", "application/json");
@@ -853,3 +886,6 @@ pub fn run() {
             }
         });
 }
+
+#[cfg(test)]
+mod api_request_tests;

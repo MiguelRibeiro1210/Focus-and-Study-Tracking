@@ -9,13 +9,19 @@ class WindowsBrowserPoliciesTest {
     @Test void preparesUserPoliciesForEverySupportedBrowserAndTheSystemPac() {
         var commands = new ArrayList<List<String>>();
         var store = new WindowsBrowserPolicies(args -> {
-            commands.add(args); String script = ConnectionPowerShell.script(args);
-            return script.contains("$v.ProxyEnable") ? "OFF" : script.contains("$v.AutoConfigURL") ? "__ABSENT__" : "";
+            commands.add(args);
+            return "{\"manualProxy\":false,\"pac\":\"__ABSENT__\",\"policyConflict\":false}";
         });
         var changes = store.prepare(PAC);
         assertEquals(6, changes.size());
         assertEquals(Set.of("windows-pac", "windows-policy:brave", "windows-policy:chrome", "windows-policy:chromium", "windows-policy:edge", "windows-policy:firefox"),
                 changes.stream().map(OwnedProxySettings.Change::key).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(1, commands.size(), "Preparation must use one PowerShell process for all registry checks");
+        String preparation = ConnectionPowerShell.script(commands.get(0));
+        for (String hive : List.of("HKCU", "HKLM")) {
+            for (String path : List.of("BraveSoftware\\Brave", "Google\\Chrome", "Chromium", "Microsoft\\Edge", "Mozilla\\Firefox\\Proxy"))
+                assertTrue(preparation.contains(hive + ":\\Software\\Policies\\" + path));
+        }
         changes.forEach(change -> store.write(change.key(), change.applied()));
         assertTrue(commands.stream().allMatch(command -> command.get(0).equals("powershell.exe") && command.contains("-NoProfile") && command.contains("-NonInteractive")));
         String scripts = commands.stream().map(ConnectionPowerShell::script).toList().toString();
@@ -29,10 +35,23 @@ class WindowsBrowserPoliciesTest {
         var commands = new ArrayList<String>();
         var store = new WindowsBrowserPolicies(args -> {
             String script = ConnectionPowerShell.script(args); commands.add(script);
-            return script.contains("$v.ProxyEnable") ? "OFF" : script.contains("$v.AutoConfigURL") ? "__ABSENT__" : script.contains("HKLM:") ? "CONFLICT" : "";
+            return "{\"manualProxy\":false,\"pac\":\"__ABSENT__\",\"policyConflict\":true}";
         });
         assertThrows(IllegalStateException.class, () -> store.prepare(PAC));
+        assertEquals(1, commands.size());
         assertTrue(commands.stream().noneMatch(command -> command.contains("New-Item") || command.contains("Set-Item")));
+    }
+    @Test void refusesExistingSystemProxyAndMalformedSnapshotsWithoutWriting() {
+        for (String snapshot : List.of(
+                "{\"manualProxy\":true,\"pac\":\"__ABSENT__\",\"policyConflict\":false}",
+                "{\"manualProxy\":false,\"pac\":\"http://existing/pac\",\"policyConflict\":false}",
+                "{}", "{\"manualProxy\":\"false\",\"pac\":\"__ABSENT__\",\"policyConflict\":false}")) {
+            var calls = new ArrayList<String>();
+            var store = new WindowsBrowserPolicies(args -> { calls.add(ConnectionPowerShell.script(args)); return snapshot; });
+            assertThrows(IllegalStateException.class, () -> store.prepare(PAC));
+            assertEquals(1, calls.size());
+            assertFalse(calls.get(0).contains("Set-ItemProperty"));
+        }
     }
     @Test void batchesRegistrySnapshotsAndValidatesAllWritesBeforeLaunchingPowerShell() {
         var commands = new ArrayList<String>();
