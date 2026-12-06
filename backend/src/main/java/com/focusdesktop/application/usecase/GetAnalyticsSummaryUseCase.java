@@ -3,6 +3,7 @@ package com.focusdesktop.application.usecase;
 import com.focusdesktop.application.dto.AnalyticsBestDay;
 import com.focusdesktop.application.dto.AnalyticsDailySummary;
 import com.focusdesktop.application.dto.AnalyticsSummary;
+import com.focusdesktop.application.port.BlockedDistractionReader;
 import com.focusdesktop.application.usecase.exeptions.AnalyticsRangeTooLargeException;
 import com.focusdesktop.application.usecase.exeptions.InvalidDateRangeException;
 import com.focusdesktop.domain.model.FocusSession;
@@ -25,8 +26,10 @@ public class GetAnalyticsSummaryUseCase {
 
     private final FocusSessionRepository sessions;
     private final ZoneId localZone;
+    private final BlockedDistractionReader distractions;
 
-    public GetAnalyticsSummaryUseCase(FocusSessionRepository sessions, ZoneId localZone) {
+    public GetAnalyticsSummaryUseCase(FocusSessionRepository sessions, BlockedDistractionReader distractions, ZoneId localZone) {
+        this.distractions = Objects.requireNonNull(distractions, "distractions");
         this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.localZone = Objects.requireNonNull(localZone, "localZone");
     }
@@ -89,11 +92,13 @@ public class GetAnalyticsSummaryUseCase {
         LocalDate today = LocalDate.now(localZone);
         LocalDate firstDay = from == null ? today.minusDays(ALL_TIME_CHART_DAYS - 1) : from;
         LocalDate lastDay = from == null ? today : to;
+        Map<LocalDate, Long> blockedByDay = distractions.countByDay(firstDay.atStartOfDay(localZone).toInstant(),
+                lastDay.plusDays(1).atStartOfDay(localZone).toInstant(), localZone);
         List<AnalyticsDailySummary> daily = new ArrayList<>();
         for (LocalDate date = firstDay; !date.isAfter(lastDay); date = date.plusDays(1)) {
             DayTotals totals = totalsByDay.getOrDefault(date, DayTotals.ZERO);
             daily.add(new AnalyticsDailySummary(date, totals.focusSeconds, totals.breakSeconds,
-                    totals.completedSessions));
+                    totals.completedSessions, blockedByDay.getOrDefault(date, 0L)));
         }
         return daily;
     }

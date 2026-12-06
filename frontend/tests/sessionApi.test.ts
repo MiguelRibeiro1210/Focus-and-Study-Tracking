@@ -47,13 +47,20 @@ describe('session REST client', () => {
       from: '2026-11-01', to: '2026-11-07', totalFocusSeconds: 12600, totalBreakSeconds: 2400,
       completedSessions: 8, averageSessionSeconds: 1575, focusScore: 82,
       bestDay: { date: '2026-11-05', focusSeconds: 3600, completedSessions: 2 },
-      daily: [{ date: '2026-11-01', focusSeconds: 1500, breakSeconds: 300, completedSessions: 1 }],
+      daily: [{ date: '2026-11-01', focusSeconds: 1500, breakSeconds: 300, blockedDistractions: 0, completedSessions: 1 }],
     }
     const fetcher = vi.fn().mockResolvedValue(Response.json(summary))
     const api = createSessionApi(fetcher)
     await expect(api.getAnalyticsSummary({ from: '2026-11-01', to: '2026-11-07' })).resolves.toEqual(summary)
     expect(fetcher).toHaveBeenCalledWith('/api/v1/analytics/summary?from=2026-11-01&to=2026-11-07',
       expect.objectContaining({ method: 'GET' }))
+
+    for (const blockedDistractions of [undefined, -1, 1.5, '3', Number.MAX_SAFE_INTEGER + 1]) {
+      const invalidCounts = createSessionApi(vi.fn().mockResolvedValue(Response.json({
+        ...summary, daily: [{ ...summary.daily[0], blockedDistractions }],
+      })))
+      await expect(invalidCounts.getAnalyticsSummary()).rejects.toMatchObject({ kind: 'protocol', code: 'INVALID_RESPONSE' })
+    }
 
     const malformed = createSessionApi(vi.fn().mockResolvedValue(Response.json({ ...summary, focusScore: 'high' })))
     await expect(malformed.getAnalyticsSummary()).rejects.toMatchObject({ kind: 'protocol', code: 'INVALID_RESPONSE' })

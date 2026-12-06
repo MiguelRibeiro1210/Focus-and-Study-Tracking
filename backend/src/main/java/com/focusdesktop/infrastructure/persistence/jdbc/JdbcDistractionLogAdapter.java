@@ -3,6 +3,7 @@ package com.focusdesktop.infrastructure.persistence.jdbc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.focusdesktop.application.dto.*;
 import com.focusdesktop.application.port.DistractionLogReader;
+import com.focusdesktop.application.port.BlockedDistractionReader;
 import com.focusdesktop.domain.event.*;
 import com.focusdesktop.domain.readmodel.DistractionLog;
 import java.time.*;
@@ -14,7 +15,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Repository
-public class JdbcDistractionLogAdapter implements DistractionLogReader {
+public class JdbcDistractionLogAdapter implements DistractionLogReader, BlockedDistractionReader {
     private static final String TYPES = "('DistractionDetected','DistractionBlocked','DistractionBlockFailed')";
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -97,6 +98,19 @@ public class JdbcDistractionLogAdapter implements DistractionLogReader {
                     (row, index) -> DistractionLogDto.from(decode(row.getString(1)), row.getString(2) == null ? null : decode(row.getString(2))), parameters.toArray());
             return new DistractionLogPage(items, total, page, size);
         });
+    }
+    @Override public Map<LocalDate, Long> countByDay(Instant fromInclusive, Instant toExclusive, ZoneId zone) {
+        Map<LocalDate, Long> counts = new HashMap<>();
+        jdbc.query("SELECT occurred_at,outcome_payload FROM distraction_log"
+                        + " WHERE occurred_at>=? AND occurred_at<? AND outcome_payload IS NOT NULL",
+                (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+                    // Only the correlated outcome selected by the validated projection is authoritative.
+                    if (decode(row.getString("outcome_payload")).outcome().equals("BLOCKED")) {
+                        LocalDate date = row.getObject("occurred_at", OffsetDateTime.class).atZoneSameInstant(zone).toLocalDate();
+                        counts.merge(date, 1L, Long::sum);
+                    }
+                }, utc(fromInclusive), utc(toExclusive));
+        return Map.copyOf(counts);
     }
     @Override public List<DistractionLogDto> exportAll() {
         return jdbc.query("SELECT detection_payload,outcome_payload FROM distraction_log ORDER BY occurred_at DESC,detection_id ASC",

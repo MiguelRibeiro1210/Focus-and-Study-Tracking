@@ -64,6 +64,54 @@ class DistractionLogIntegrationTest {
         assertEquals("FAILED", entry.outcome()); assertFalse(entry.blocked()); assertEquals("Permission denied", entry.failureReason());
         assertEquals("music.example.com", entry.host()); assertEquals(2, projection.find(session.id().value(), null, null, 0, 20).total());
     }
+    @Test void countsOnlyConfirmedDetectionsOnceWithinLocalDateBounds() throws Exception {
+        var session = session();
+        var zone = java.time.ZoneId.of("America/New_York");
+        var day = java.time.LocalDate.of(2026, 3, 8);
+        Instant start = day.atStartOfDay(zone).toInstant();
+        Instant end = day.plusDays(1).atStartOfDay(zone).toInstant();
+        // Both target types count, and outcome time crossing midnight does not move a detection.
+        for (var at : List.of(start.minusSeconds(1), start, start.plusSeconds(1), end.minusSeconds(1), end)) {
+            boolean website = at.equals(start.plusSeconds(1));
+            var detected = detectionAt(session, website, BlockingAction.BLOCK, at);
+            var blocked = DistractionBlocked.from(detected, new TimeStamp(end.plusSeconds(5)));
+            append(detected); append(blocked);
+            projection.project(blocked.eventId()); projection.project(detected.eventId());
+            projection.project(blocked.eventId()); projection.project(detected.eventId());
+        }
+        for (var action : List.of(BlockingAction.BLOCK, BlockingAction.WARN, BlockingAction.LOG)) {
+            var pending = detectionAt(session, true, action, start.plusSeconds(2));
+            append(pending); projection.project(pending.eventId());
+        }
+        var failed = detectionAt(session, false, BlockingAction.BLOCK, start.plusSeconds(3));
+        append(failed); projection.project(failed.eventId());
+        var failure = DistractionBlockFailed.from(failed, "Permission denied", new TimeStamp(start.plusSeconds(4)));
+        append(failure); projection.project(failure.eventId());
+
+        assertEquals(Map.of(day, 3L), projection.countByDay(start, end, zone));
+        // Active sessions contribute even though completed-session analytics are empty.
+        var summary = new com.focusdesktop.application.usecase.GetAnalyticsSummaryUseCase(sessions, projection, zone)
+                .execute(day.toString(), day.toString());
+        assertEquals(0, summary.completedSessions());
+        assertEquals(3, summary.daily().get(0).blockedDistractions());
+        var localDay = start.atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        mvc.perform(get("/api/v1/analytics/summary?from=" + localDay + "&to=" + localDay)
+                        .header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.daily[0].blockedDistractions").isNumber());
+        session.stop(new TimeStamp(AT.value().plusSeconds(1)));
+        new TransactionTemplate(transactions).executeWithoutResult(status -> sessions.save(session));
+        assertEquals(Map.of(day, 3L), projection.countByDay(start, end, zone));
+        maintenance.clearTerminalHistory();
+        assertTrue(projection.countByDay(start, end, zone).isEmpty());
+    }
+    private DistractionDetected detectionAt(FocusSession session, boolean website, BlockingAction action, Instant at) {
+        DistractionTarget target = website ? new WebsiteTarget("example.com")
+                : new ApplicationTarget(TargetPlatform.LINUX, ApplicationMatchKind.PROCESS_NAME, "chat");
+        var decision = new BlockingDecision(BlockingRuleId.create(), target, DistractionCategory.OTHER, action);
+        var observation = website ? ObservedDistraction.website("music.example.com")
+                : ObservedDistraction.application(new AppIdentifier(TargetPlatform.LINUX, "/usr/bin/chat", "chat"));
+        return DistractionDetected.capture(session.id(), decision, observation, new TimeStamp(at));
+    }
     @Test void rejectsMismatchedAndEarlierOutcomesWithoutClaimingABlock() {
         var detection = detection(session(), true); append(detection); projection.project(detection.eventId());
         var early = new DistractionBlocked(UUID.randomUUID(), detection.detectionId(), detection.sessionId(), detection.decision(), detection.observation(), new TimeStamp(AT.value().minusSeconds(1)));
@@ -72,6 +120,7 @@ class DistractionLogIntegrationTest {
         var mismatch = new DistractionBlocked(UUID.randomUUID(), detection.detectionId(), detection.sessionId(), otherDecision, ObservedDistraction.website("other.example"), AT);
         append(mismatch); projection.project(mismatch.eventId());
         assertEquals("PENDING", projection.exportAll().get(0).outcome()); assertFalse(projection.exportAll().get(0).blocked());
+        assertTrue(projection.countByDay(AT.value().minusSeconds(1), AT.value().plusSeconds(10), java.time.ZoneOffset.UTC).isEmpty());
     }
     @Test void rollsBackReceiptViewAndDeliveryTogether() {
         var detected = detection(session(), true); append(detected);

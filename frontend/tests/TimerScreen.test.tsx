@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AnalyticsSummary, SessionResponse } from '../src/api/sessionTypes'
@@ -7,7 +7,7 @@ import { TimerScreen } from '../src/timer/TimerScreen'
 import type { TimerController } from '../src/timer/useTimerSession'
 import { localDateKey } from '../src/pages/overviewAnalytics'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.useRealTimers() })
 
 function makeSession(overrides: Partial<SessionResponse> = {}): SessionResponse {
   return {
@@ -61,8 +61,8 @@ describe('timer screen', () => {
       focusScore: 100,
       bestDay: null,
       daily: [
-        { date: yesterdayKey, focusSeconds: 1800, breakSeconds: 0, completedSessions: 1 },
-        { date: todayKey, focusSeconds: 3600, breakSeconds: 0, completedSessions: 2 },
+        { date: yesterdayKey, focusSeconds: 1800, breakSeconds: 0, blockedDistractions: 8, completedSessions: 1 },
+        { date: todayKey, focusSeconds: 3600, breakSeconds: 0, blockedDistractions: 3, completedSessions: 2 },
       ],
     }
     const api = {
@@ -74,7 +74,56 @@ describe('timer screen', () => {
     expect(await screen.findAllByText('1 h 00 min')).toHaveLength(2)
     expect(screen.getByText('+30 min compared to yesterday')).toBeTruthy()
     expect(screen.getByText('2')).toBeTruthy()
+    expect(within(screen.getByText('Distractions blocked').closest('article')!).getByText('3')).toBeTruthy()
     expect(api.getAnalyticsSummary).toHaveBeenCalledWith({ from: yesterdayKey, to: todayKey })
+  })
+
+  it('refreshes confirmed counts, rolls over at midnight, and removes timers on unmount', async () => {
+    vi.useFakeTimers()
+    const initialDate = new Date(2026, 2, 8, 23, 59, 50)
+    vi.setSystemTime(initialDate)
+    let count = 1
+    const api = {
+      getSessionHistory: vi.fn().mockResolvedValue({ items: [], total: 0, page: 0, size: 3 }),
+      getAnalyticsSummary: vi.fn().mockImplementation(async ({ to }: { to: string }) => ({
+        from: to, to, totalFocusSeconds: 0, totalBreakSeconds: 0, completedSessions: 0,
+        averageSessionSeconds: 0, focusScore: 0, bestDay: null,
+        daily: [{ date: to, focusSeconds: 0, breakSeconds: 0, completedSessions: 0, blockedDistractions: count }],
+      })),
+    }
+    const { unmount } = render(<TimerScreen timer={makeTimer(makeSession())} api={api} />)
+    await act(async () => { await Promise.resolve() })
+    const card = within(screen.getByText('Distractions blocked').closest('article')!)
+    expect(card.getByText('1')).toBeTruthy()
+    count = 0
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+    expect(api.getAnalyticsSummary).toHaveBeenLastCalledWith({ from: '2026-03-08', to: '2026-03-09' })
+    expect(card.getByText('0')).toBeTruthy()
+    count = 4
+    await act(async () => { fireEvent.focus(window) })
+    expect(card.getByText('4')).toBeTruthy()
+    unmount()
+    await vi.advanceTimersByTimeAsync(30_000)
+    fireEvent.focus(window)
+    expect(api.getAnalyticsSummary).toHaveBeenCalledTimes(3)
+  })
+
+  it('shows unavailable instead of zero while loading or when the summary fails and retries on focus', async () => {
+    let reject!: (reason: Error) => void
+    const api = {
+      getSessionHistory: vi.fn().mockResolvedValue({ items: [], total: 0, page: 0, size: 3 }),
+      getAnalyticsSummary: vi.fn().mockImplementation(() => new Promise((_resolve, rejectRequest) => { reject = rejectRequest })),
+    }
+    render(<TimerScreen timer={makeTimer(null)} api={api} />)
+    const card = within(screen.getByText('Distractions blocked').closest('article')!)
+    expect(card.getByText('—')).toBeTruthy()
+    await act(async () => { reject(new Error('Backend unavailable')) })
+    expect(card.getByText('—')).toBeTruthy()
+    expect(card.getByText('Summary unavailable')).toBeTruthy()
+    api.getAnalyticsSummary.mockResolvedValue({ from: null, to: null, totalFocusSeconds: 0,
+      totalBreakSeconds: 0, completedSessions: 0, averageSessionSeconds: 0, focusScore: 0, bestDay: null, daily: [] })
+    await act(async () => { fireEvent.focus(window) })
+    expect(card.getByText('0')).toBeTruthy()
   })
 
   it('shows idle state and starts a focus session', async () => {

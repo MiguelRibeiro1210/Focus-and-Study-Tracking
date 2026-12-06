@@ -8,13 +8,13 @@ function summary(overrides: Partial<AnalyticsSummary> = {}): AnalyticsSummary {
     completedSessions: 1, averageSessionSeconds: 2700, focusScore: 100,
     bestDay: { date: '2026-11-16', focusSeconds: 2700, completedSessions: 1 },
     daily: [
-      { date: '2026-11-11', focusSeconds: 0, breakSeconds: 0, completedSessions: 0 },
-      { date: '2026-11-12', focusSeconds: 0, breakSeconds: 0, completedSessions: 0 },
-      { date: '2026-11-13', focusSeconds: 0, breakSeconds: 0, completedSessions: 0 },
-      { date: '2026-11-14', focusSeconds: 0, breakSeconds: 0, completedSessions: 0 },
-      { date: '2026-11-15', focusSeconds: 0, breakSeconds: 0, completedSessions: 0 },
-      { date: '2026-11-16', focusSeconds: 2700, breakSeconds: 0, completedSessions: 1 },
-      { date: '2026-11-17', focusSeconds: 0, breakSeconds: 0, completedSessions: 0 },
+      { date: '2026-11-11', focusSeconds: 0, breakSeconds: 0, blockedDistractions: 0, completedSessions: 0 },
+      { date: '2026-11-12', focusSeconds: 0, breakSeconds: 0, blockedDistractions: 0, completedSessions: 0 },
+      { date: '2026-11-13', focusSeconds: 0, breakSeconds: 0, blockedDistractions: 0, completedSessions: 0 },
+      { date: '2026-11-14', focusSeconds: 0, breakSeconds: 0, blockedDistractions: 0, completedSessions: 0 },
+      { date: '2026-11-15', focusSeconds: 0, breakSeconds: 0, blockedDistractions: 0, completedSessions: 0 },
+      { date: '2026-11-16', focusSeconds: 2700, breakSeconds: 0, blockedDistractions: 0, completedSessions: 1 },
+      { date: '2026-11-17', focusSeconds: 0, breakSeconds: 0, blockedDistractions: 0, completedSessions: 0 },
     ],
     ...overrides,
   }
@@ -36,7 +36,7 @@ describe('history dashboard aggregation', () => {
   it('uses only the most recent seven buckets for the existing weekly chart', () => {
     const fullRange = summary({ daily: Array.from({ length: 30 }, (_, index) => ({
       date: `2026-10-${String(index + 1).padStart(2, '0')}`,
-      focusSeconds: index + 1, breakSeconds: 0, completedSessions: 1,
+      focusSeconds: index + 1, breakSeconds: 0, blockedDistractions: 0, completedSessions: 1,
     })) })
 
     const dashboard = mapAnalyticsSummary(fullRange)

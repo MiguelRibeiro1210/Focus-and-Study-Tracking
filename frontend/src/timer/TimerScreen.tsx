@@ -74,29 +74,52 @@ export function TimerScreen({ timer, onViewHistory, api = sessionApi, settings =
   const cancelStopRef = useRef<HTMLButtonElement>(null)
   const stopTriggerRef = useRef<HTMLButtonElement>(null)
   const session = timer.session
-  const [today] = useState(() => new Date())
+  const [today, setToday] = useState(() => new Date())
   const [summaryRevision, setSummaryRevision] = useState(0)
   const [overviewState, setOverviewState] = useState<{ analytics: OverviewAnalytics | null; error: string | null } | null>(null)
   const getAnalyticsSummary = api.getAnalyticsSummary
   useEffect(() => {
     if (!getAnalyticsSummary) return
     let current = true
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-    void getAnalyticsSummary({ from: localDateKey(yesterday), to: localDateKey(today) }).then((summary) => {
-      if (current) setOverviewState({ analytics: mapOverviewAnalytics(summary, today), error: null })
-    }).catch((cause: unknown) => {
-      if (current) setOverviewState({
-        analytics: null,
-        error: cause instanceof Error ? cause.message : 'Could not load today’s summary.',
-      })
-    })
-    return () => { current = false }
-  }, [getAnalyticsSummary, today, summaryRevision])
+    let pending = false
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    async function load() {
+      if (pending || !current || !getAnalyticsSummary) return
+      clearTimeout(timeout)
+      pending = true
+      const date = new Date()
+      const yesterday = new Date(date)
+      yesterday.setDate(yesterday.getDate() - 1)
+      try {
+        const summary = await getAnalyticsSummary({ from: localDateKey(yesterday), to: localDateKey(date) })
+        if (current) {
+          setToday(date)
+          setOverviewState({ analytics: mapOverviewAnalytics(summary, date), error: null })
+        }
+      } catch (cause: unknown) {
+        if (current) setOverviewState({
+          analytics: null,
+          error: cause instanceof Error ? cause.message : 'Could not load today’s summary.',
+        })
+      } finally {
+        pending = false
+        if (current) timeout = setTimeout(() => { void load() }, 15_000)
+      }
+    }
+    const onFocus = () => { void load() }
+    void load()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      current = false
+      clearTimeout(timeout)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [getAnalyticsSummary, summaryRevision])
   const overview = overviewState?.analytics ?? {
     focusSecondsToday: overviewSummary.focusSecondsToday,
     focusSecondsYesterday: overviewSummary.focusSecondsYesterday,
     completedSessionsToday: overviewSummary.completedSessionsToday,
+    distractionsBlockedToday: overviewSummary.distractionsBlockedToday,
   }
   const overviewLoading = Boolean(getAnalyticsSummary) && overviewState === null
   const canEditProjectName = !session || session.state === 'COMPLETED' || session.state === 'ABANDONED'
@@ -236,7 +259,7 @@ export function TimerScreen({ timer, onViewHistory, api = sessionApi, settings =
     <section className="overview-stats" aria-label="Today's focus summary">
       <article className="stat-card"><p>Focus time today</p><strong>{overviewLoading || overviewState?.error ? '—' : formatSummaryDuration(overview.focusSecondsToday)}</strong><small>{overviewState?.error ?? (overviewLoading ? 'Loading today’s summary…' : `${focusTimeDifferenceMinutes >= 0 ? '+' : ''}${focusTimeDifferenceMinutes} min compared to yesterday`)}</small></article>
       <article className="stat-card"><p>Working sessions completed</p><strong>{overviewLoading || overviewState?.error ? '—' : overview.completedSessionsToday}</strong><small>{overviewState?.error ? 'Summary unavailable' : 'Sessions completed today'}</small></article>
-      <article className="stat-card"><p>Distractions blocked</p><strong>{overviewSummary.distractionsBlockedToday}</strong><small>Blocked distractions today</small></article>
+      <article className="stat-card"><p>Distractions blocked</p><strong>{overviewLoading || overviewState?.error ? '—' : overview.distractionsBlockedToday}</strong><small>{overviewState?.error ? 'Summary unavailable' : 'Blocked distractions today'}</small></article>
     </section>
 
     <div className="overview-columns">

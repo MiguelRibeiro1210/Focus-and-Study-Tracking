@@ -3,6 +3,7 @@ import type { AnalyticsSummary } from '../api/sessionTypes'
 export interface OverviewAnalytics {
   focusSecondsToday: number
   focusSecondsYesterday: number
+  distractionsBlockedToday: number
   completedSessionsToday: number
 }
 
@@ -25,5 +26,6 @@ export function mapOverviewAnalytics(summary: AnalyticsSummary, today: Date): Ov
     focusSecondsToday: todaySummary?.focusSeconds ?? 0,
     focusSecondsYesterday: yesterdaySummary?.focusSeconds ?? 0,
     completedSessionsToday: todaySummary?.completedSessions ?? 0,
+    distractionsBlockedToday: todaySummary?.blockedDistractions ?? 0,
   }
 }

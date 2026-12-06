@@ -37,7 +37,7 @@ class GetAnalyticsSummaryUseCaseTest {
         repository.add(completed("outside", to.plusDays(1).atTime(9, 0).atZone(ZONE).toInstant(), 600));
         repository.add(abandoned("short", from.atTime(10, 0).atZone(ZONE).toInstant(), 299));
 
-        AnalyticsSummary result = new GetAnalyticsSummaryUseCase(repository, ZONE)
+        AnalyticsSummary result = new GetAnalyticsSummaryUseCase(repository, (lowerBound, upperBound, zone) -> java.util.Map.of(), ZONE)
                 .execute(from.toString(), to.toString());
 
         assertEquals(from, result.from());
@@ -66,7 +66,7 @@ class GetAnalyticsSummaryUseCaseTest {
         InMemorySessions repository = new InMemorySessions();
         repository.add(session);
 
-        AnalyticsSummary result = new GetAnalyticsSummaryUseCase(repository, ZoneId.of("UTC"))
+        AnalyticsSummary result = new GetAnalyticsSummaryUseCase(repository, (lowerBound, upperBound, zone) -> java.util.Map.of(), ZoneId.of("UTC"))
                 .execute("2026-06-01", "2026-06-01");
 
         assertEquals(600, result.totalFocusSeconds());
@@ -80,7 +80,7 @@ class GetAnalyticsSummaryUseCaseTest {
         InMemorySessions repository = new InMemorySessions();
         repository.add(completed("older", today.minusYears(1).atStartOfDay(ZONE).toInstant(), 300));
 
-        AnalyticsSummary result = new GetAnalyticsSummaryUseCase(repository, ZONE).execute(null, null);
+        AnalyticsSummary result = new GetAnalyticsSummaryUseCase(repository, (lowerBound, upperBound, zone) -> java.util.Map.of(), ZONE).execute(null, null);
 
         assertNull(result.from());
         assertNull(result.to());
@@ -93,13 +93,30 @@ class GetAnalyticsSummaryUseCaseTest {
 
     @Test
     void rejectsMalformedIncompleteReversedAndOversizedRanges() {
-        GetAnalyticsSummaryUseCase useCase = new GetAnalyticsSummaryUseCase(new InMemorySessions(), ZONE);
+        GetAnalyticsSummaryUseCase useCase = new GetAnalyticsSummaryUseCase(new InMemorySessions(), (lowerBound, upperBound, zone) -> java.util.Map.of(), ZONE);
 
         assertThrows(InvalidDateRangeException.class, () -> useCase.execute("2026-01-01", null));
         assertThrows(InvalidDateRangeException.class, () -> useCase.execute("not-a-date", "2026-01-02"));
         assertThrows(InvalidDateRangeException.class, () -> useCase.execute("2026-01-02", "2026-01-01"));
         assertThrows(AnalyticsRangeTooLargeException.class,
                 () -> useCase.execute("2024-12-31", "2026-01-01"));
+    }
+
+    @Test
+    void includesBlocksWithoutCompletedSessionsUsingLocalDayBoundariesAcrossDst() {
+        LocalDate day = LocalDate.of(2026, 3, 8);
+        var useCase = new GetAnalyticsSummaryUseCase(new InMemorySessions(), (from, to, zone) -> {
+            assertEquals(Instant.parse("2026-03-08T05:00:00Z"), from);
+            assertEquals(Instant.parse("2026-03-10T04:00:00Z"), to);
+            assertEquals(ZONE, zone);
+            return java.util.Map.of(day, 3L);
+        }, ZONE);
+
+        var result = useCase.execute(day.toString(), day.plusDays(1).toString());
+
+        assertEquals(0, result.completedSessions());
+        assertEquals(3, result.daily().get(0).blockedDistractions());
+        assertEquals(0, result.daily().get(1).blockedDistractions());
     }
 
     private static FocusSession completed(String name, Instant start, long elapsedSeconds) {

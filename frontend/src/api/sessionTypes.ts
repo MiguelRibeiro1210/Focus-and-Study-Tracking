@@ -43,6 +43,7 @@ export interface SessionHistoryQuery {
 }
 
 export interface AnalyticsDailySummary {
+  blockedDistractions: number
   date: string
   focusSeconds: number
   breakSeconds: number
@@ -142,6 +143,8 @@ function isAnalyticsDailySummary(value: unknown): value is AnalyticsDailySummary
     && Number.isFinite(day.focusSeconds)
     && Number.isFinite(day.breakSeconds)
     && Number.isInteger(day.completedSessions)
+    && Number.isSafeInteger(day.blockedDistractions)
+    && (day.blockedDistractions as number) >= 0
 }
 
 function isSessionHistoryItem(value: unknown): value is SessionHistoryItem {

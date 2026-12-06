@@ -1,6 +1,7 @@
 package com.focusdesktop.infrastructure.config;
 
 import com.focusdesktop.application.port.DomainEventOutbox;
+import com.focusdesktop.application.port.BlockedDistractionReader;
 import com.focusdesktop.application.port.SessionSettingsProvider;
 import com.focusdesktop.application.usecase.GetActiveSessionUseCase;
 import com.focusdesktop.application.usecase.GetSessionHistoryUseCase;
@@ -64,8 +65,8 @@ public class ApplicationConfiguration {
     }
 
     @Bean
-    GetAnalyticsSummaryUseCase getAnalyticsSummaryUseCase(FocusSessionRepository sessions) {
-        return new GetAnalyticsSummaryUseCase(sessions, ZoneId.systemDefault());
+    GetAnalyticsSummaryUseCase getAnalyticsSummaryUseCase(FocusSessionRepository sessions, BlockedDistractionReader distractions) {
+        return new GetAnalyticsSummaryUseCase(sessions, distractions, ZoneId.systemDefault());
     }
 
     @Bean

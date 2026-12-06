@@ -38,7 +38,7 @@ function makeAnalytics(overrides: Partial<AnalyticsSummary> = {}): AnalyticsSumm
     bestDay: { date: '2026-11-11', focusSeconds: 1500, completedSessions: 1 },
     daily: Array.from({ length: 7 }, (_, index) => ({
       date: `2026-11-${String(index + 11).padStart(2, '0')}`, focusSeconds: index === 0 ? 1500 : 0,
-      breakSeconds: 0, completedSessions: index === 0 ? 1 : 0,
+      breakSeconds: 0, blockedDistractions: 0, completedSessions: index === 0 ? 1 : 0,
     })),
     ...overrides,
   }
