@@ -533,6 +533,12 @@ History, the learner can select a range.
 
 ### Main success scenario
 
+The Overview blocked-distraction counter uses confirmed outcomes from the
+durable distraction log, grouped by the detection's local date. It refreshes
+on opening, every 15 seconds, and when the window regains focus. Failed and
+unconfirmed attempts, warnings, and log-only events do not count. Loading or
+failed summary requests show an unavailable value rather than a false zero.
+
 1. On Overview, the UI requests `GET /api/v1/analytics/summary` for yesterday
    and today, then uses the daily buckets for today's focus time, completed
    sessions and the comparison with yesterday. On History, the learner selects

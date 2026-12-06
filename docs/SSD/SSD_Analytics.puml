@@ -7,7 +7,7 @@ participant "FocusDesktop System" as System
 
 Learner -> System : requestAnalytics(from, to)
 System --> Learner : analytics(from, to, totalFocusSeconds, totalBreakSeconds, completedSessions, averageSessionSeconds, focusScore, bestDay)
-System --> Learner : dailyBreakdown(date, focusSeconds, breakSeconds, completedSessions)
+System --> Learner : dailyBreakdown(date, focusSeconds, breakSeconds, completedSessions, blockedDistractions)
 
 Learner -> System : requestOverviewGoalProgress(today)
 System --> Learner : dailyGoalProgress(completedFocus, activeCompletedWork, currentWorkIntervalAfter300Seconds, goalHours)
@@ -18,9 +18,11 @@ note right of System
   cover all completed sessions and the daily
   breakdown covers the latest 7 local days.
   Focus score is actual work time / planned work
-  time, rounded and clamped to 0..100. Distraction
-  metrics are deferred until tracking exists.
-  No data leaves the device.
+  time, rounded and clamped to 0..100. Confirmed
+  blocks are counted once by detection local date,
+  including active and abandoned sessions. Pending,
+  failed, warning and log-only events do not count.
+  Analytics remain local to the device.
   Overview also counts completed work intervals from the active session and
   adds its current work interval after that interval reaches 300 seconds. The
   current interval contribution pauses during a break or session pause.

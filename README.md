@@ -18,6 +18,7 @@ FocusDesktop is an open-source desktop app for focused work and study. Plan work
 ## Contents
 
 - [Features](#features)
+- [Roadmap](#roadmap)
 - [Tech stack and architecture](#tech-stack-and-architecture)
 - [Project structure](#project-structure)
 - [Setup](#setup)
@@ -25,7 +26,7 @@ FocusDesktop is an open-source desktop app for focused work and study. Plan work
 - [Local API and database](#local-api-and-database)
 - [Tests and CI](#tests-and-ci)
 - [Privacy and security](#privacy-and-security)
-- [Known limitations and roadmap](#known-limitations-and-roadmap)
+- [Known limitations](#known-limitations)
 - [Documentation and contributing](#documentation-and-contributing)
 - [License](#license)
 
@@ -33,13 +34,42 @@ FocusDesktop is an open-source desktop app for focused work and study. Plan work
 
 - **Focus timer.** Start a named session, pause, resume, or stop it, and alternate between work, short breaks, and long breaks. The backend owns the timer state and sends updates to the interface over WebSocket.
 - **Saved timer profiles.** Configure interval lengths, long-break frequency, automatic interval starts, and a default profile. Set a daily focus goal and choose a light, dark, or system theme.
-- **History and analytics.** Review completed and abandoned sessions, filter by date and status, and inspect focus totals, completed-session counts, daily activity, and your best day. The Overview compares today's focus time with yesterday and shows progress toward your daily goal.
+- **History and analytics.** Review completed and abandoned sessions, filter by date and status, and inspect focus totals, completed-session counts, daily activity, and your best day. The Overview compares today's focus time with yesterday, shows progress toward your daily goal, and counts today's confirmed application and website blocks.
 - **Distraction rules.** Add, edit, search, enable, or delete website and application rules. Choose Log, Warn, or Block. Website rules include subdomains; application rules support executable paths, process names, and recognized installed-app identities.
 - **Installed-app picker.** Search recognized applications, select several at once, and add their rules together. Refresh the catalog after installing apps, or enter an executable or process manually when discovery cannot resolve a launcher.
 - **Session-bound protection.** With your permission, FocusDesktop temporarily suspends matching applications and blocks matching website requests during running work intervals. Pauses, breaks, and session completion release active restrictions. Saving a rule alone does not enable protection.
 - **Distraction history.** Review recorded detections, warnings, and enforcement outcomes without treating an attempted block as a successful one.
 - **Local data controls.** Export data as JSON or a ZIP of CSV files, configure history retention, clean expired history, or delete data through explicit confirmation.
 - **Desktop notifications.** Receive interval-completion notifications with a short system sound when OS permission, sound settings, and notification support allow them.
+
+## Roadmap
+
+Development follows the phases in the [product vision](docs/requirements/Vision.md#7-scope-by-phase). These describe the intended scope; a phase can still have unfinished work while later capabilities are already available.
+
+### MVP (Phase 1): Focus and study tracking
+
+The MVP establishes the local desktop experience:
+
+- Start, pause, resume, and stop focus sessions, with automatic work, short-break, and long-break transitions.
+- Configure timer durations and automatic starts, and review session history with date filters and pagination.
+- Track focus and break time, completed sessions, average session duration, focus score, and daily activity.
+- Persist data locally, recover an active session after restart, and package the interface with Tauri and a protected local API.
+
+These foundations are implemented. Daily streak calculation, including current and longest streaks, remains planned within the MVP scope.
+
+### Phase 2: Distraction protection
+
+Phase 2 adds application and website rules, detection during running work intervals, Block/Warn/Log actions, and distraction history. Application protection and website blocking through the consented local proxy are implemented, with native adapters for Windows, macOS, and Linux.
+
+Remaining work includes distraction-category analytics and completing browser and permission acceptance checks across supported platforms. A dedicated session-detail view is also planned.
+
+### Phase 3: Content intelligence (planned)
+
+- Optional local screen capture during sessions.
+- Content recognition to identify study material.
+- Automatic session categorization.
+
+JSON/CSV export and history-retention controls were originally planned for this phase and are already available. Reusable blocking profiles, system-tray operation, and customizable global shortcuts remain future work without a fixed phase assignment.
 
 ## Tech stack and architecture
 
@@ -207,13 +237,10 @@ The API binds to loopback and uses bearer-token and local-origin checks. The des
 
 Website protection is an explicit network exception: after consent, the local proxy forwards requests from connected clients to their destinations. It does not decrypt HTTPS or require a custom certificate. Protection records target identities and outcomes rather than full URLs, window titles, credentials, or traffic payloads. Native guardians restore restrictions owned by FocusDesktop and preserve unrelated settings.
 
-## Known limitations and roadmap
+## Known limitations
 
 - Native application discovery, permissions, and browser routing vary by OS and packaging format. Unresolved applications require manual rules; a verified browser connection does not establish coverage of every browser or profile.
 - Website blocking depends on traffic reaching the configured proxy. Cached pages, custom routing, and unsupported clients may bypass that path. Remaining platform/browser acceptance work is tracked separately from implementation.
-- The Overview's blocked-distraction counter remains a placeholder; recorded events are available in Distractions history.
-- Daily streak calculation and a dedicated session-detail view remain planned. Reusable blocking profiles, system-tray operation, and customizable global shortcuts are future work.
-- Optional local screen recording and automated content recognition are planned capabilities.
 - Installer verification is still under review. Packages are not fully code-signed and notarized for public distribution.
 
 ## Documentation and contributing

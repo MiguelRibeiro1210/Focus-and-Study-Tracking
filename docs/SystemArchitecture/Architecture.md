@@ -106,9 +106,11 @@ recheck eligibility, and record a correlated confirmed/failed outcome afterward.
 Database commits and native operations are not one atomic transaction.
 
 A dedicated distraction worker projects durable snapshots into the log without
-repeating enforcement or delaying session WebSocket delivery. The Overview's
-blocked counter and daily-progress/streak projection are not derived from these
-logs yet. See [persistence](../data/Persistence.md#distraction_log).
+repeating enforcement or delaying session WebSocket delivery. The analytics
+daily buckets count confirmed blocks from this log by detection local date,
+including active and abandoned sessions. Overview displays today's
+count and refreshes every 15 seconds and on window focus. Daily-progress/streak
+projection remains separate. See [persistence](../data/Persistence.md#distraction_log).
 
 ### 4.4 Application monitoring and recovery
 

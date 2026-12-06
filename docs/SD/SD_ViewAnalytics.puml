@@ -5,24 +5,27 @@ autonumber
 actor Learner
 participant "Desktop UI" as UI
 participant "AnalyticsController" as Controller
-participant "GetProductivityAnalyticsUseCase" as UseCase
-participant "SessionAnalyticsReader" as SessionRepo
+participant "GetAnalyticsSummaryUseCase" as UseCase
+participant "FocusSessionRepository" as SessionRepo
+participant "BlockedDistractionReader" as Logs
 participant "AnalyticsSummaryAssembler" as Assembler
 participant "AnalyticsMapper" as Mapper
 
-Learner -> UI : open History and select a range
+Learner -> UI : open Overview or History
 UI -> Controller : GET /api/v1/analytics/summary?from=...&to=...
 Controller -> UseCase : get(AnalyticsQuery)
 UseCase -> UseCase : validate paired inclusive local dates
 UseCase -> UseCase : enforce 366-day limit for explicit ranges
 
 UseCase -> SessionRepo : summarizeCompletedSessions(range)
-SessionRepo --> UseCase : totals and daily work/break aggregates
+SessionRepo --> UseCase : completed sessions and work/break intervals
+UseCase -> Logs : countByDay(chart start, chart end exclusive, local zone)
+Logs --> UseCase : confirmed blocks by detection local date
 UseCase -> Assembler : summarize(totals, daily, range)
 activate Assembler
 Assembler -> Assembler : compute totals and average session
 Assembler -> Assembler : score = round(actual work / planned work × 100)
-Assembler -> Assembler : zero-fill each requested date
+Assembler -> Assembler : zero-fill each requested date including blockedDistractions
 Assembler -> Assembler : find best day across full selected range
 Assembler --> UseCase : ProductivitySummary
 deactivate Assembler
@@ -44,15 +47,17 @@ end note
 
 note over Assembler
   Focus score is clamped to 0..100. A zero planned
-  work duration yields a score of 0. Distraction
-  metrics are deferred until tracking exists.
+  work duration yields a score of 0. Confirmed
+  distraction blocks do not change the focus score.
 end note
 
 note over UI
   History uses completed-session analytics only. Overview also counts completed
   work intervals from the active session and adds the current interval after it
   reaches 300 seconds; elapsed work does not grow during a pause or break.
-  Focus score remains absent from the UI; distraction counts are not inferred.
+  Overview shows today's confirmed blocks from daily analytics and refreshes
+  every 15 seconds and on window focus, including after local midnight.
+  Pending, failed, warning and log-only events do not count.
 end note
 
 @enduml

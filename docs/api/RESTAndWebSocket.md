@@ -155,9 +155,14 @@ state-changing response/event.
 | `GET` | `/analytics/streak?date=...` | Current and longest streak. | `200 OK` + `StreakDto` |
 
 `AnalyticsDto` is assembled by the backend from completed sessions and their
-persisted work and break intervals. The current MVP does not return
-distraction metrics. `from` and `to` must either both be supplied or both be
-omitted. Supplied local-date bounds are inclusive and may span at most 366
+persisted work and break intervals. Each daily bucket also includes
+`blockedDistractions`, counting confirmed application and website blocks once
+per detection, by the detection timestamp in the backend local time zone.
+This count includes active, completed, and abandoned sessions; pending attempts,
+failed blocks, warnings, and log-only events are excluded. It uses the durable
+distraction projection, so new outcomes appear after projection (normally within
+a second); history cleanup removes the associated counts. `from` and `to`
+must either both be supplied or both be omitted. Supplied local-date bounds are inclusive and may span at most 366
 calendar days. Omitting both requests all-time totals; its `daily` array covers
 the latest 7 local calendar days for the existing weekly chart. `from` and `to`
 are `null` in an all-time response.
@@ -173,7 +178,7 @@ are `null` in an all-time response.
   "focusScore": 82,
   "bestDay": { "date": "2026-11-05", "focusSeconds": 3600, "completedSessions": 2 },
   "daily": [
-    { "date": "2026-11-01", "focusSeconds": 1500, "breakSeconds": 300, "completedSessions": 1 }
+    { "date": "2026-11-01", "focusSeconds": 1500, "breakSeconds": 300, "completedSessions": 1, "blockedDistractions": 2 }
   ]
 }
 ```
@@ -182,7 +187,7 @@ The focus score is `round(100 × actual work seconds / planned work seconds)`
 across completed sessions, clamped to `[0, 100]`; a zero denominator yields
 `0`. Its planned-work denominator sums planned durations for started work
 intervals in completed sessions; unstarted pending work intervals are excluded.
-No distraction penalty is applied until distraction tracking is implemented.
+Distraction counts do not affect the focus score.
 `averageSessionSeconds` is total focus seconds divided by completed sessions.
 `bestDay` is computed across the full selected range and is `null` when it has
 no completed sessions; when days tie, the most recent date wins. Daily buckets
