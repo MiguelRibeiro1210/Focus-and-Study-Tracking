@@ -44,15 +44,15 @@ case, diagram and task should be visible in one place.
 | FR-SET-08 | UC-01, UC-10 | [SD_StartSession](../SD/SD_StartSession.puml) | FST-017, FST-020 |
 | FR-SET-09 | UC-09, UC-11 | [SD_ViewAnalytics](../SD/SD_ViewAnalytics.puml), [SD_ConfigureApplicationSettings](../SD/SD_ConfigureApplicationSettings.puml) | FST-020 |
 | FR-SET-10 | UC-09 | [SD_ViewAnalytics](../SD/SD_ViewAnalytics.puml) | FST-020 |
-| FR-DIS-01 | UC-12 | [SD_ManageBlockingRules](../SD/SD_ManageBlockingRules.puml) | FST-048, FST-049 |
-| FR-DIS-02 | UC-12 | [SD_ManageBlockingRules](../SD/SD_ManageBlockingRules.puml) | FST-008, FST-048 |
-| FR-DIS-03 | UC-13 | [SD_DetectDistraction](../SD/SD_DetectDistraction.puml) | FST-027, FST-050 |
-| FR-DIS-04 | UC-13 | [SD_DetectDistraction](../SD/SD_DetectDistraction.puml) | FST-008, FST-028, FST-050 |
-| FR-DIS-05 | UC-14 | [SD_BlockDistraction](../SD/SD_BlockDistraction.puml) | FST-028, FST-050 |
-| FR-DIS-06 | UC-13, UC-15 | [SD_DetectDistraction](../SD/SD_DetectDistraction.puml), [SD_ReviewDistractionLog](../SD/SD_ReviewDistractionLog.puml) | FST-008, FST-037 |
+| FR-DIS-01 | UC-12 | [SD_ManageBlockingRules](../SD/SD_ManageBlockingRules.puml) | FST-048, FST-049, FST-051 |
+| FR-DIS-02 | UC-12 | [SD_ManageBlockingRules](../SD/SD_ManageBlockingRules.puml) | FST-008, FST-048, FST-051 |
+| FR-DIS-03 | UC-13 | [SD_ApplicationMonitoring](../SD/SD_ApplicationMonitoring.puml) | FST-027, FST-050 |
+| FR-DIS-04 | UC-13 | [SD_ApplicationMonitoring](../SD/SD_ApplicationMonitoring.puml) | FST-008, FST-028, FST-050 |
+| FR-DIS-05 | UC-14 | [SD_ApplicationSuspension](../SD/SD_ApplicationSuspension.puml) | FST-028, FST-050 |
+| FR-DIS-06 | UC-13, UC-15 | [SD_ApplicationMonitoring](../SD/SD_ApplicationMonitoring.puml), [SD_ReviewDistractionLog](../SD/SD_ReviewDistractionLog.puml) | FST-008, FST-037 |
 | FR-DIS-07 | UC-15 | [SD_ReviewDistractionLog](../SD/SD_ReviewDistractionLog.puml) | FST-037, FST-043 |
-| FR-DIS-08 | UC-13 | [SD_DetectDistraction](../SD/SD_DetectDistraction.puml) | FST-027, FST-028, FST-050 |
-| FR-DIS-09 | UC-14 | [SD_BlockDistraction](../SD/SD_BlockDistraction.puml) | FST-028, FST-050 |
+| FR-DIS-08 | UC-13 | [SD_ApplicationMonitoring](../SD/SD_ApplicationMonitoring.puml) | FST-027, FST-028, FST-050 |
+| FR-DIS-09 | UC-14 | [SD_ApplicationSuspension](../SD/SD_ApplicationSuspension.puml) | FST-028, FST-050 |
 | FR-PRV-01 | all | [System architecture](../SystemArchitecture/SystemArchitecture.puml) | FST-004, FST-013 |
 | FR-PRV-02 | all | [Architecture](../SystemArchitecture/Architecture.md) | FST-026 |
 | FR-PRV-03 | all | [REST API](../api/RESTAndWebSocket.md) | FST-014 |
@@ -131,11 +131,11 @@ case, diagram and task should be visible in one place.
 | FST-023 Domain unit tests | [Test strategy](../testing/TestStrategy.md) |
 | FST-024 REST integration tests | [Test strategy](../testing/TestStrategy.md) |
 | FST-025 CI workflow | [Test strategy](../testing/TestStrategy.md) |
-| FST-041 native installers and bundled runtime | [Architecture](../SystemArchitecture/Architecture.md), [Packaging verification](../testing/FST-044-packaging.md) |
-| FST-044 installer runtime and platform dependency verification | [Non-functional requirements](NonFunctionalRequirements.md), [Packaging verification](../testing/FST-044-packaging.md) |
+| FST-041 native installers and bundled runtime | [Architecture](../SystemArchitecture/Architecture.md), [Packaging verification](../testing/packaging.md) |
+| FST-044 installer runtime and platform dependency verification | [Non-functional requirements](NonFunctionalRequirements.md), [Packaging verification](../testing/packaging.md) |
 | FST-045 desktop interval notifications | [Functional requirements](FunctionalRequirements.md), [Use cases UC-05 and UC-11](../UseCases/UseCases.md), [API event delivery](../api/RESTAndWebSocket.md), [Test strategy](../testing/TestStrategy.md) |
-| FST-026 Privacy audit | [ADR-001](../decisions/ADR-001-LocalFirst.md), [Privacy audit procedure](../testing/FST-026-privacy-audit.md), [Test strategy](../testing/TestStrategy.md) |
-| FST-027 OS active-window detection | [Monitoring design](../decisions/ADR-009-ApplicationMonitoring.md), [Monitoring sequence](../SD/SD_ApplicationMonitoring.puml) |
+| FST-026 Privacy audit | [ADR-001](../decisions/ADR-001-LocalFirst.md), [Privacy audit procedure](../testing/privacy-audit.md), [Test strategy](../testing/TestStrategy.md) |
+| FST-027 OS active-window detection | [Monitoring adapters](../SystemArchitecture/Architecture.md#44-application-monitoring-and-recovery), [Monitoring sequence](../SD/SD_ApplicationMonitoring.puml) |
 | FST-028 Application rule evaluation and enforcement | [Suspension design](../decisions/ADR-010-ApplicationSuspension.md), [Suspension and restoration sequence](../SD/SD_ApplicationSuspension.puml) |
 | FST-029 Content recognition | [Domain model](../DM/DomainModel.md) (future context) |
 | FST-030 Screen recording | [Domain model](../DM/DomainModel.md) (future context) |
@@ -144,11 +144,11 @@ case, diagram and task should be visible in one place.
 | FST-034 Maven wrapper | [Architecture](../SystemArchitecture/Architecture.md) |
 | FST-035 Docs structure | This directory |
 | FST-036 JSON/CSV data export | [Functional requirements](FunctionalRequirements.md) |
-| FST-048 Saved app/website rule management | [Domain review](../decisions/ADR-006-distraction-model.md), [planned API](../api/RESTAndWebSocket.md) |
-| FST-049 Distractions UI integration | [Frontend review](../decisions/ADR-006-distraction-model.md#frontend-design-review) |
-| FST-051 Installed application picker | [Approved design](../decisions/ADR-016-ApplicationPicker.md), [selection flow](../SD/SD_SelectApplications.puml), [API](../api/RESTAndWebSocket.md) |
-| FST-050 Website detection/enforcement | [Consented proxy decision](../decisions/ADR-011-WebsiteProtection.md), [website flow](../SD/SD_DetectAndBlockWebsite.puml), [cleanup](../SD/SD_ReleaseDistractionProtection.puml) |
-| FST-037 Distraction log projection and review | [Projection decision](../decisions/ADR-012-DistractionLogProjection.md), [review flow](../SD/SD_ReviewDistractionLog.puml), [queries](../api/RESTAndWebSocket.md#6-distraction-log-phase-2-read-model) |
+| FST-048 Saved app/website rule management | [Domain review](../decisions/ADR-006-distraction-model.md), [API](../api/RESTAndWebSocket.md) |
+| FST-049 Distractions UI integration | [Rule-editing behavior](../UseCases/UseCases.md#15-uc-12--manage-blocking-rules-phase-2) |
+| FST-051 Installed application picker | [Discovery architecture](../SystemArchitecture/Architecture.md#46-installed-application-discovery), [selection flow](../SD/SD_SelectApplications.puml), [API](../api/RESTAndWebSocket.md) |
+| FST-050 Website detection/enforcement | [Consented proxy decision](../decisions/ADR-011-WebsiteProtection.md), [website flow](../SD/SD_DetectAndBlockWebsite.puml), [cleanup](../SD/SD_PersistentBrowserRouting.puml) |
+| FST-037 Distraction log projection and review | [Projection persistence](../data/Persistence.md#distraction_log), [review flow](../SD/SD_ReviewDistractionLog.puml), [queries](../api/RESTAndWebSocket.md#6-distraction-log-phase-2-read-model) |
 
 ## 5. Maintenance rule
 

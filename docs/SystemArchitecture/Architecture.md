@@ -13,7 +13,7 @@ The PlantUML source is [`SystemArchitecture.puml`](SystemArchitecture.puml).
 
 | Goal | Consequence |
 |---|---|
-| Local-first privacy | No cloud dependency, no telemetry, no outbound calls in the core runtime. |
+| Local-first privacy | No cloud dependency, no telemetry, no autonomous outbound calls; only consented request-driven website forwarding. |
 | Correct timer behaviour | The backend is authoritative; the UI never computes elapsed time. |
 | Recover after restart | An active session is reloaded from the database with its remaining time. |
 | Rebuildable progress | Daily progress projections are event-fed; analytics summaries are read from persisted sessions and intervals. |
@@ -88,28 +88,136 @@ AnalyticsController ─▶ GetAnalyticsSummaryUseCase
 The MVP analytics endpoint reads completed `FocusSession` aggregates and derives
 work and break values from their owned intervals. `GetAnalyticsSummaryUseCase`
 assembles the response per query without mutating domain state or depending on
-a distraction source. Daily progress and distraction projections remain
-separate read models for streaks and Phase 2 distraction features.
+a distraction source. The distraction log is persisted separately; daily-progress
+and streak integration remain planned.
 
 ### 4.3 Distraction control
 
-The monitoring loop runs only while a session is `RUNNING`:
+The Tauri launcher enables `--focusdesktop.blocking.monitor-enabled=true`.
+Standalone backend launches leave monitoring off unless explicitly enabled.
+Only running, unexpired WORK intervals qualify; pauses, breaks, waiting,
+terminal sessions, revoked consent, and failed state reads release restrictions.
 
-1. `ActiveWindowPort` reads the current window.
-2. `DistractionPolicyService` evaluates the active `BlockingPolicy`.
-3. A matched rule produces a `BlockingDecision`.
-4. `DistractionDetected` is published; the read-model projections update the
-   log and daily progress.
-5. If the action is `BLOCK`, `BlockDistractionUseCase` calls the platform
-   blocker port and publishes `DistractionBlocked` or
-   `DistractionBlockFailed`.
+The monitor supplies transient application identity; the website proxy supplies
+an actual request host. Pure `DistractionPolicyService` evaluates committed
+rules. LOG records detection, WARN also publishes local feedback, and BLOCK
+requests native suspension or request denial. Commit detection before acting,
+recheck eligibility, and record a correlated confirmed/failed outcome afterward.
+Database commits and native operations are not one atomic transaction.
 
-The write side never updates the `DistractionLog` directly.
+A dedicated distraction worker projects durable snapshots into the log without
+repeating enforcement or delaying session WebSocket delivery. The Overview's
+blocked counter and daily-progress/streak projection are not derived from these
+logs yet. See [persistence](../data/Persistence.md#distraction_log).
+
+### 4.4 Application monitoring and recovery
+
+A dedicated scheduler checks foreground identity every two seconds during
+eligible work, then rechecks the same session and interval after the OS call.
+No title scraping, screen capture, broad process scan, or command-line capture
+is used for matching. Capability failures return safe diagnostics, not invented
+identities. Fixed command arrays have bounded time/output and never interpolate
+rule text into shell expressions.
+
+| Platform | Foreground adapter | Identity and limits |
+| --- | --- | --- |
+| Windows | Fixed PowerShell/user32 calls | Foreground PID and process metadata; hosted UWP windows resolve to the actual app PID rather than ApplicationFrameHost. |
+| macOS | JXA/AppKit via `osascript` | Frontmost PID and NSRunningApplication bundle identity; a graphical session and permitted metadata access are required. |
+| Linux X11 | `xprop` | `_NET_ACTIVE_WINDOW` and `_NET_WM_PID`; needs an EWMH-compatible window manager. |
+| Hyprland | `hyprctl -j activewindow` | Foreground PID through compositor IPC. |
+| Sway | `swaymsg -t get_tree -r` | Focused leaf PID through compositor IPC. |
+| Other Wayland | Unavailable | No generic foreground-PID API or silent XWayland fallback is assumed. |
+
+ProcessHandle resolves the selected process's path/start instant. Package
+identity comes from Windows AUMID, macOS bundle metadata, Flatpak process-root
+metadata, or Snap confinement metadata. Missing identity never establishes a
+package match. PID/start-time checks remain required even for package rules.
+
+An independent native guardian retains owned suspension state, receives fixed
+commands over inherited stdin/stdout, and restores on release, EOF, lease expiry,
+or startup recovery. Unix uses SIGSTOP/SIGCONT; Windows tracks owned thread
+increments through a fixed PowerShell/C# helper. A separate 500 ms coordinator
+rechecks current decisions and releases stale restrictions. Known races and
+manual recovery limits are recorded in [ADR-010](../decisions/ADR-010-ApplicationSuspension.md).
+Packaged Unix helpers use the bundled Java runtime and Spring Boot
+PropertiesLauncher; Windows uses system PowerShell.
+
+### 4.5 Website routing and restoration
+
+The proxy validates HTTP authority/framing and HTTPS CONNECT authorities with
+bounded headers, connections, timeouts, and memory. It is not a LAN proxy or a
+second API server. Match actual hosts, keep TLS bytes unchanged, strip proxy
+credentials from upstream traffic, and retain no full URL or payload. Validate
+every persistent HTTP request, not just the connection's first authority.
+Reconcile open tunnels when session/rule state changes so an earlier allowed
+tunnel cannot bypass a new BLOCK decision. Read failures fail open.
+
+Automatic connection retains a stable installation-owned port/PAC identifier
+and a fresh proof challenge per listener. Metadata is bounded and atomically
+published under exclusive ownership; corrupt metadata or an occupied saved port
+reports unavailable instead of silently choosing another connection. Metadata
+retention is not consent or proof. Proxy shutdown waits for its accept thread
+before releasing endpoint ownership.
+
+| Platform | Automatic routing | Authorization and scope |
+| --- | --- | --- |
+| Windows | Per-user Brave/Chrome/Chromium/Edge/Firefox policies and user PAC | Preserve machine/enterprise conflicts; user-owned guardian/journal. |
+| Linux | Owned proxy policies for native desktop browsers | PolicyKit (`pkexec`) and an authentication agent; can affect all users/profiles. Flatpak/Snap deployment needs separate setup. |
+| macOS | PAC on active network services | Administrator-authorized guardian; Safari and browsers honoring system settings, subject to per-browser verification. |
+
+Policies remain while protection is enabled. For supported existing Chromium
+instances, verify support before sending the local `--refresh-platform-policy`
+switch; retain only a validated absolute user-data-directory argument. Never
+replay browsing URLs or proxy flags from process arguments. Unsupported versions
+can reload policies manually; Firefox can need one initial restart. Do not launch
+or close browsers for automatic setup.
+
+Elevated Linux/macOS guardians authenticate over a temporary loopback control
+socket with a fresh secret read from a private parent-owned file, deleted after
+handshake. The channel carries neither API tokens nor browsing traffic. Fixed
+administrator-owned journal locations and validated PAC values prevent arbitrary
+privileged writes. Stage AppImage Java/JAR resources outside FUSE when needed
+and remove staged copies after helper exit. Windows uses per-user helpers.
+
+Snapshot originals before writes. Recover stale journals before applying settings;
+restore each still-owned policy independently and preserve concurrent user edits.
+Merge Firefox proxy keys without replacing unrelated policies. Require readback
+and `RESTORED` acknowledgement; otherwise leave forwarding off and recovery
+pending. Denied permission is retried only after explicit user action. Windows
+registry batches use validated UTF-16LE encoded PowerShell; macOS restores both
+its normalized empty-PAC representation and saved enabled flag.
+
+Legacy BRAVE routing keeps its API contract for existing clients: explicit setup
+waits up to 60 seconds for voluntary browser exit, then launches native Brave with
+fixed PAC/verification arguments and the existing profile. Cancellation, timeout,
+or route changes cancel setup; a verified connection is a no-op. Reusing the
+endpoint can check an already-running Brave once, but never cold-launches it
+automatically. Normal browser relaunches can lose legacy flags; Automatic
+connection is the current UI path. Any tested PAC DIRECT shutdown fallback must
+not bypass an intentional block.
+
+### 4.6 Installed-application discovery
+
+Discovery reads Start-menu/App Paths/current-user Store/MSIX metadata on Windows,
+application bundles on macOS, and XDG desktop entries/Flatpak/Snap metadata on
+Linux. It never executes launchers, installs software, searches the whole disk,
+requests administrator access, or contacts an external service. Bound scan
+size/depth/count and command time; preserve healthy providers on partial failure.
+Resolve native symlinks and reject ambiguous shared launchers/interpreters,
+including browser web-app shortcuts that would target the entire browser.
+
+The catalog is an authenticated, 60-second in-memory cache; Refresh rescans.
+It has no database table. Unresolved entries show a reason and remain manual.
+Discovery does not establish detection or enforcement permission. Namespaced
+identity semantics live in the [domain model](../DM/DomainModel.md#32-distraction-control--blockingpolicy),
+wire contracts in the [API](../api/RESTAndWebSocket.md#installed-application-catalog-and-batch-add),
+and the picker flow in [use cases](../UseCases/UseCases.md#15-uc-12--manage-blocking-rules-phase-2).
 
 ## 5. API and event transport
 
 - REST is the command/query transport (`/api/v1/...`).
-- WebSocket is used for live timer state and domain-event notifications.
+- WebSocket carries session/interval updates; distraction feedback uses status
+  and history APIs, not session WebSocket events.
 - The API contract, error codes and event payloads are documented in
   [`../api/RESTAndWebSocket.md`](../api/RESTAndWebSocket.md).
 - History CSV export is assembled in the client from the selected history
@@ -121,16 +229,18 @@ The write side never updates the `DistractionLog` directly.
 
 The write model and read model share one local database but use separate tables.
 The write side includes `focus_session`, `session_interval`, `blocking_policy`,
-`blocking_rule`, `app_settings`, `timer_profile` and the durable outbox. `daily_progress` and
-`distraction_log` are read-model tables. `ProductivitySummary` is computed on
-read and is not stored as a table. See
+`blocking_rule`, `app_settings`, `timer_profile` and the durable outbox.
+`distraction_log` is the implemented distraction read model; `daily_progress`
+remains planned for streaks. `ProductivitySummary` is computed on read and is
+not stored as a table. See
 [`../data/Persistence.md`](../data/Persistence.md).
 
 ## 7. Security and privacy
 
 - Loopback binding only; non-loopback origins are rejected.
 - Per-installation bearer token for every API request.
-- No analytics SDK, telemetry or crash uploader.
+- No analytics SDK, telemetry or crash uploader. The consented proxy exception
+  is defined in [ADR-011](../decisions/ADR-011-WebsiteProtection.md).
 - The privacy audit checks runtime endpoints and telemetry dependencies; the
   packaged Linux smoke test rejects and records non-loopback socket traffic.
 - Retention cleanup runs on startup and daily; it never deletes the active
@@ -166,3 +276,12 @@ offline.
 - [ADR-003 Tauri vs Electron](../decisions/ADR-003-TauriVsElectron.md)
 - [ADR-004 DDD layering](../decisions/ADR-004-DDD-Layering.md)
 - [ADR-005 H2 vs SQLite](../decisions/ADR-005-H2VsSQLite.md)
+
+## Platform references
+
+- [Windows foreground window](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getforegroundwindow) and [process AUMID](https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-getapplicationusermodelid)
+- [macOS running application metadata](https://developer.apple.com/documentation/appkit/nsrunningapplication)
+- [EWMH window properties](https://specifications.freedesktop.org/wm-spec/latest/ar01s03.html)
+- [Hyprland IPC](https://wiki.hypr.land/configuring/core/advanced-configuration/using-hyprctl/) and [Sway IPC](https://github.com/swaywm/sway/blob/master/sway/sway-ipc.7.scd)
+- [Flatpak metadata](https://docs.flatpak.org/en/latest/flatpak-command-reference.html) and [desktop entry execution syntax](https://specifications.freedesktop.org/desktop-entry-spec/latest/exec-variables.html)
+- [Firefox Linux policy locations](https://support.mozilla.org/en-US/kb/customizing-firefox-using-policiesjson) and [Chromium policy refresh switch](https://github.com/chromium/chromium/blob/main/chrome/common/chrome_switches.h)

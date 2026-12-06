@@ -1,5 +1,5 @@
 @startuml
-title UC-12 - Persist and Manage Blocking Rules (planned FST-048)
+title UC-12 - Persist and Manage Blocking Rules
 autonumber
 actor Learner
 participant "Desktop UI / native HTTP bridge" as UI

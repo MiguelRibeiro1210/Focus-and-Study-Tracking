@@ -1,11 +1,5 @@
 # REST and WebSocket API
 
-FST-051 adds the application catalog and atomic rule batch described in
-[ADR-016](../decisions/ADR-016-ApplicationPicker.md). Both use the existing local
-bearer-token/origin protections. `APPLICATION_ID` adds namespaced package/bundle
-targets without removing executable-path or process-name rules. The catalog
-does not activate protection or execute any discovered application.
-
 The local backend exposes a versioned REST API for commands and queries and a
 WebSocket channel for live timer and domain-event notifications. The API is
 local-only: it binds to `127.0.0.1`, rejects non-loopback origins and requires a
@@ -247,10 +241,11 @@ does not run automatically at startup or on a schedule.
 | `POST` | `/blocking-rules` | Create a rule. | `201 Created` + `BlockingRuleDto` |
 | `PATCH` | `/blocking-rules/{id}` | Enable, disable or edit a rule. | `200 OK` + `BlockingRuleDto` |
 | `DELETE` | `/blocking-rules/{id}` | Delete a rule. | `204 No Content` |
+| `GET` | `/applications` | Discover recognized installed apps; optional refresh. | `200 OK` + catalog |
+| `POST` | `/blocking-rules/batch` | Add 1–100 application rules atomically. | `201 Created` + rule array |
 
-These remain planned until the FST-048 implementation commit. The
-[management contract](../decisions/ADR-007-BlockingRuleManagement.md) defines
-persistence, mutation locking, exact request shapes and verification.
+These routes are implemented. Transaction locking and canonical uniqueness are
+described in [persistence](../data/Persistence.md#blocking_policy-and-blocking_rule).
 
 `BlockingRuleDto` contains `id`, `displayName`, `target`, `category`, `action`,
 `enabled`, `createdAt` and `updatedAt`. GET returns a JSON array (initially `[]`)
@@ -260,7 +255,9 @@ is currently `OTHER`; actions are `LOG`, `WARN`, `BLOCK`.
 
 Application target: `{ "type": "APPLICATION", "platform": "WINDOWS",
 "matchKind": "PROCESS_NAME", "value": "example.exe" }`. Platforms are
-`WINDOWS`, `MACOS`, `LINUX`; match kinds are `EXECUTABLE_PATH`, `PROCESS_NAME`.
+`WINDOWS`, `MACOS`, `LINUX`; match kinds are `EXECUTABLE_PATH`, `APPLICATION_ID`, `PROCESS_NAME`.
+Application IDs use platform-validated `windows:`, `macos:`, `flatpak:`, or `snap:`
+namespaces and exact literal matching.
 Website target: `{ "type": "WEBSITE", "domain": "youtube.com" }`, always
 including subdomains. Application values retain the entered spelling; website
 domains are normalized. Read-only IDs/timestamps are assigned by the server.
@@ -290,13 +287,27 @@ delete-all clears the rules while preserving an empty policy. History-only
 cleanup preserves configuration. Saving/enabling a rule does not claim runtime
 protection or emit a block-success event. The Distractions UI is FST-049.
 
+### Installed-application catalog and batch add
+
+Authenticated `GET /api/v1/applications?refresh=false` returns `platform`,
+`applications`, `partial`, `warnings` and `scannedAt`. Entries contain stable
+`id`, `displayName`, `source`, nullable typed `target`, `selectable` and nullable
+`reason`. A 60-second memory cache is bypassed by `refresh=true`. Discovery does
+not persist rules, launch applications, or enable protection.
+
+Authenticated `POST /api/v1/blocking-rules/batch` accepts
+`{"rules":[BlockingRuleInput]}` with 1–100 complete APPLICATION rules. Validate
+all targets/duplicates, lock the policy once and save in one transaction.
+Return `201` with the saved rule DTO array. `422` validation or `409` duplicate
+failure saves nothing. All single-rule routes remain available.
+
 ### Foreground detection status (FST-027)
 
 Authenticated `GET /api/v1/blocking-status` returns `monitorEnabled`,
 `applicationDetection` (`DISABLED`, `IDLE`, `OBSERVING`, `UNAVAILABLE`), a safe
 `applicationReason`, `applicationEnforcement`, `websiteEnforcement` and UTC
 `checkedAt`. This endpoint reads diagnostics without querying the OS and returns
-no executable, title or process identifier. FST-028 adds
+no executable, title or process identifier. It also returns
 `applicationProtectionEnabled`, `ownedRestrictions`, `applicationProtectionState`
 (`DISABLED`, `READY`, `ACTIVE`, `RESTORING`, `UNAVAILABLE`) and an optional
 correlated `notice` (`id`, `kind`, `message`, `occurredAt`). Application enforcement
@@ -305,7 +316,7 @@ retained as false for compatibility; use the separate website-protection status
 for browser routing. `READY` means configured to evaluate, not successfully blocked.
 Desktop launch enables the monitoring runtime; standalone launches require the explicit
 `--focusdesktop.blocking.monitor-enabled=true` option. See
-[ADR-009](../decisions/ADR-009-ApplicationMonitoring.md) for platform requirements.
+[architecture](../SystemArchitecture/Architecture.md#44-application-monitoring-and-recovery) for platform requirements.
 
 Authenticated `PATCH /api/v1/blocking-protection` accepts
 `{"applicationsEnabled":true,"consent":"SUSPEND_MATCHED_APPS"}` to opt in, or
@@ -327,7 +338,10 @@ proxy; it does not prove every browser honors system settings or that a site
 was blocked. Verify each browser separately.
 
 Authenticated `PATCH /api/v1/website-protection` accepts
-`{"enabled":true,"consent":"FORWARD_SYSTEM_PROXY_TRAFFIC"}` or `{"enabled":false}`.
+`{"enabled":true,"consent":"CONFIGURE_BROWSER_ROUTING_AND_FORWARD_TRAFFIC"}`
+or `{"enabled":false}`. Automatic `SYSTEM_PROXY` routing requires this current
+acknowledgement. The narrower `FORWARD_SYSTEM_PROXY_TRAFFIC` value is accepted
+only for legacy `BRAVE` routing.
 PATCH optionally includes `routingMethod`; omission preserves the saved method.
 Application consent cannot enable website forwarding. Missing consent, wrong
 types and unknown fields return `400`. Setup/permission failures return the
@@ -340,6 +354,7 @@ Authenticated `POST /api/v1/website-protection/brave` accepts exactly
 `{"confirmation":"OPEN_EXISTING_BRAVE_PROFILE"}` and returns `202` with the
 current status. Consent, enabled runtime, native Linux Brave and ready `BRAVE`
 routing are required; invalid bodies or unavailable setup return `400`.
+This is a legacy compatibility route; the current UI uses Automatic connection.
 The learner has 60 seconds to close all of their Brave windows, including a
 browser-hosted development UI. The backend then launches the installed native
 Brave with fixed PAC/verification arguments and the existing default profile.
@@ -349,8 +364,9 @@ Runtime status reports timeout or startup failure without claiming verification.
 The Brave-only PAC has tested DIRECT fallback for proxy shutdown/crash; intentional
 HTTP/HTTPS denials remain blocked. Other browsers are outside this routing method.
 
-The proxy has its own ephemeral loopback port and serves a random PAC path and
-local browser verification challenge. It does not expose the authenticated API,
+The proxy retains a stable installation-owned loopback endpoint/PAC identifier
+and issues a fresh local browser verification challenge per listener. V11 clears
+older website consent and selects automatic routing while preserving saved rules. It does not expose the authenticated API,
 accept origin-form API requests or store traffic payloads. Its outbound sockets
 exist only for requests from browsers and other apps using temporary system
 proxy settings under the approved FST-026 exception.

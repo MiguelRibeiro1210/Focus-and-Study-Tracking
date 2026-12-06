@@ -30,8 +30,8 @@ view. It complements the [use case diagram](UseCases.svg) and the
 | UC-10 | Configure timer profiles and settings | Learner | Must | MVP | [SD](../SD/SD_ConfigureTimerSettings.puml) |
 | UC-11 | Configure application settings | Learner | Should | MVP | [SD](../SD/SD_ConfigureApplicationSettings.puml) |
 | UC-12 | Manage blocking rules | Learner | Should | Phase 2 | [SD](../SD/SD_ManageBlockingRules.puml) |
-| UC-13 | Detect distracting application | Operating System | Should | Phase 2 | [SD](../SD/SD_DetectDistraction.puml) |
-| UC-14 | Block distracting application | Operating System | Should | Phase 2 | [SD](../SD/SD_BlockDistraction.puml) |
+| UC-13 | Detect distracting application | Operating System | Should | Phase 2 | [SD](../SD/SD_ApplicationMonitoring.puml) |
+| UC-14 | Block distracting application | Operating System | Should | Phase 2 | [SD](../SD/SD_ApplicationSuspension.puml) |
 | UC-15 | Review distraction log | Learner | Should | Phase 2 | [SD](../SD/SD_ReviewDistractionLog.puml) |
 | UC-16 | Capture session screenshot | Learner / OS | Could | Phase 3 | — |
 | UC-17 | Recognize study content | Operating System | Could | Phase 3 | — |
@@ -106,6 +106,28 @@ there is no active or waiting session.
 ### Business rules
 
 BR-01, BR-02, BR-03, BR-08, BR-09.
+
+### Blocking readiness before a new session
+
+After validating project/timer inputs, freshly read rules and protection status.
+Only enabled BLOCK rules require setup; no rules or only LOG/WARN rules produce
+no setup prompt. App readiness needs consent, monitoring, available detection,
+and READY/ACTIVE suspension; zero currently suspended apps is normal. Website
+readiness needs enabled runtime/consent, VERIFIED routing and no pending launch.
+A failed read or five-second timeout is unknown readiness, never success.
+
+When relevant protection is missing, offer **Set up blocking**, **Start without
+blocking**, and **Cancel**. Continuing creates the validated session once without
+changing consent or disabling working protection. Setup opens Settings and keeps
+the project/timer draft in app memory. Returning never auto-starts; Start checks
+again. Cancel/Escape starts nothing. Trap modal focus, restore it on dismissal,
+prevent duplicate starts and ignore stale responses after navigation. Existing
+pause/resume and interval transitions do not show this new-session prompt.
+
+Settings provides contextual consent and browser connection/recovery dialogs.
+Automatic setup never force-closes browsers or silently grants permissions.
+A connection check covers the requesting browser/profile, not every browser.
+[Readiness sequence](../SD/SD_StartSessionBlockingSetup.puml).
 
 ### Related requirements and diagrams
 
@@ -736,7 +758,7 @@ FR-SET-04, FR-SET-09, FR-PRV-04..08.
 
 ### Main success scenario
 
-1. The UI requests the active policy's rules through the planned blocking API;
+1. The UI requests the active policy's rules through the blocking API;
    a migration-seeded empty policy returns an empty JSON array.
 2. The learner adds a display name, typed application/website target, action
    (`LOG`, `WARN`, `BLOCK`), category and enabled state.
@@ -759,17 +781,39 @@ FR-SET-04, FR-SET-09, FR-PRV-04..08.
   cleanup preserves them. Rule writes do not imply successful enforcement.
 - One active policy in the initial release. Rule configuration is independent
   from whether a supported detector/blocker is available on this installation.
-- Applications use executable path or process name for a declared OS. Websites
+- Applications use executable path, namespaced application ID, or process name for a declared OS. Websites
   use domain plus subdomains. Title patterns are deferred.
-- App paths precede process names; websites select the most specific matching
+- App paths precede application IDs, then process names; websites select the most specific matching
   domain. Normalization/duplicate defaults are recorded in the
   [approved FST-008 design](../decisions/ADR-006-distraction-model.md).
+
+### Application picker and form behavior
+
+Application entry starts with a searchable catalog showing name, source,
+Already added, and unresolved reasons. Select multiple apps across search
+filters, Refresh to rescan, or choose **App not listed? Add manually**. New
+selected rules default to enabled BLOCK with category OTHER; names/actions can
+be edited afterward. Unresolved launchers cannot be selected automatically.
+
+Submit one atomic batch, not repeated single-rule requests. Preserve selection
+and form values on failure; on duplicate races refresh saved rules and keep
+remaining choices. Provide loading, empty, partial, retry and pending-save
+states. The manual platform defaults to the backend platform. Website and
+manual-app controls align at a consistent height; help text stays below them.
+Installed-app list rows keep checkbox, icon and app details side by side.
+
+Saved changes appear only after server success. Deletion requires confirmation;
+Cancel preserves the rule. Return focus to the saved list after dismissal.
+Protection switches and setup live in Settings, separate from rule/log errors.
+
+[Picker preview with demo data](../screenshots/FST-051-application-picker.png).
+[Selection flow](../SD/SD_SelectApplications.puml).
 
 ### Ownership and diagrams
 
 FST-008 defines the domain; FST-048 implements storage/API and PATCH transport
 support; FST-049 connects the UI. FR-DIS-01, FR-DIS-02.
-[Management contract](../decisions/ADR-007-BlockingRuleManagement.md).
+[API contract](../api/RESTAndWebSocket.md#5-blocking-rules-phase-2).
 [Sequence](../SD/SD_ManageBlockingRules.puml),
 [SSD](../SSD/SSD_BlockingRules.puml).
 
@@ -778,8 +822,8 @@ support; FST-049 connects the UI. FR-DIS-01, FR-DIS-02.
 **Actors:** Operating system / supported local website integration
 **Goal:** Identify an observed target and evaluate the active blocking policy.
 **Preconditions:** Session `RUNNING`, interval `WORK`, supported adapter.
-**Trigger:** Application monitoring tick (planned default: every 2 seconds)
-or a website observation from the selected FST-050 integration.
+**Trigger:** Application monitoring tick (every two seconds) or a request through the
+consented website proxy.
 
 ### Main success scenario
 
@@ -790,8 +834,8 @@ or a website observation from the selected FST-050 integration.
 3. Load the active policy and evaluate only enabled matching rules.
 4. If a rule matches, assign a detection ID and commit `DistractionDetected`
    with a snapshot of the configured/observed target and selected decision.
-5. After commit, the dispatcher delivers to idempotent log/progress projections
-   and WebSocket clients. It does not execute OS/browser block commands.
+5. After commit, the distraction worker updates the idempotent log projection.
+   It does not execute native commands or publish timer WebSocket events.
 6. `LOG` requires no enforcement. `WARN` requests learner feedback.
    `BLOCK` invokes UC-14, which rechecks current eligibility.
 
@@ -814,7 +858,7 @@ or a website observation from the selected FST-050 integration.
 FST-027 detects applications; FST-050 supplies website integration; FST-008
 provides pure domain evaluation; FST-037 persists the log projection.
 FR-DIS-03, FR-DIS-04, FR-DIS-06, FR-DIS-08.
-[Application sequence](../SD/SD_DetectDistraction.puml),
+[Application sequence](../SD/SD_ApplicationMonitoring.puml),
 [website sequence](../SD/SD_DetectAndBlockWebsite.puml).
 
 ## 17. UC-14 — Enforce a distraction rule (Phase 2)
@@ -832,8 +876,8 @@ FR-DIS-03, FR-DIS-04, FR-DIS-06, FR-DIS-08.
 3. The adapter confirms success or returns an explicit failure/limitation.
 4. Commit `DistractionBlocked` or `DistractionBlockFailed` with the same
    detection ID and a timestamp; failure includes a reason.
-5. The dispatcher updates projections and publishes WebSocket feedback after
-   commit. The use case never writes the log projection directly.
+5. The distraction worker updates the log after commit. Status polling exposes
+   local warning/failure feedback; the use case never writes the log directly.
 6. When focus eligibility ends or a rule is disabled/deleted, release temporary
    restrictions introduced by the adapter; do not reverse unrelated OS state.
 
@@ -848,59 +892,56 @@ FR-DIS-03, FR-DIS-04, FR-DIS-06, FR-DIS-08.
   Do not replay an event notification as another block command. If recording an
   outcome fails after an adapter action, surface diagnostics and retain the
   adapter cleanup obligation; do not fabricate a durable success.
-- Concrete app operations, website mechanism, platform permissions and cleanup
-  guarantees are reviewed in FST-028/FST-050, not selected by FST-008.
+- Applications use owned suspension and recovery; websites use a consented
+  loopback proxy. See [architecture](../SystemArchitecture/Architecture.md#43-distraction-control)
+  for platform permissions, restoration and coverage limits.
 
 ### Ownership and diagrams
 
 FST-028 enforces application rules; FST-050 enforces website rules.
 FR-DIS-05, FR-DIS-09.
-[Application sequence](../SD/SD_BlockDistraction.puml),
+[Application sequence](../SD/SD_ApplicationSuspension.puml),
 [website sequence](../SD/SD_DetectAndBlockWebsite.puml),
-[cleanup sequence](../SD/SD_ReleaseDistractionProtection.puml).
+[cleanup sequence](../SD/SD_PersistentBrowserRouting.puml).
 
 ## 18. UC-15 — Review distraction log (Phase 2)
 
 **Actor:** Learner
-**Goal:** Understand which applications interrupted focus and what the system did.
-**Priority / phase:** Should / Phase 2
-**Preconditions:** Distraction log read-model entries exist.
-**Trigger:** The learner opens a session detail or **Analytics → Distractions**.
+
+**Goal:** Review detected apps/sites and actual enforcement outcomes.
+
+**Preconditions:** The local backend is running; history can be empty.
+
+**Trigger:** The learner opens **Distractions** history.
 
 ### Main success scenario
 
-1. The learner opens a session or selects a date range.
-2. The UI requests `GET /api/v1/distractions`.
-3. The system validates the filter.
-4. The system queries the `DistractionLog` read model and returns entries with
-   configured/observed target, category, action, enforcement outcome and timestamp.
-5. The UI groups entries by category and shows counts.
-6. The learner can filter by category or action.
+1. The learner optionally selects a session and local-date range.
+2. The UI requests `GET /api/v1/distractions` with zero-based pagination.
+3. The backend validates filters and returns `{items,total,page,size}`, ordered
+   by detection time descending and detection UUID as a stable tie breaker.
+4. The UI shows immutable configured/observed target snapshots, action, time,
+   and logged, warned, pending, confirmed-blocked, or failed outcome.
+5. The learner changes filters or pages without changing saved rules.
 
-### Extensions
+### Extensions and business rules
 
-- **3a. Invalid session or range.** `400` or `404`.
-- **4a. No logs.** The system returns an empty list.
-- **5a. A log references a deleted session.** The entry remains visible with a
-  "session deleted" marker.
-
-### Postconditions
-
-- No domain data is modified; only the read model is queried.
-- The learner can correlate distractions with focus sessions.
-
-### Business rules
-
-- `DistractionLog` is an append-only read model.
-- Logs are retained according to the retention policy.
-- This version records application identifiers or website hosts, not window
-  titles, URL credentials/query strings or page contents.
+- Invalid dates, identifiers or pagination produce a validation error. An empty
+  result is an empty page; a read failure preserves inputs and offers retry.
+- Only a matching confirmed outcome means blocked. Rule edits/deletion do not
+  rewrite recorded history; event replay never enforces a rule again.
+- History/retention deletion removes associated log and ledger rows. There is
+  no persistent “session deleted” entry. Rules/preferences survive history cleanup.
+- Stored facts exclude native handles, window titles, full URLs and payloads.
+- Category grouping, action filtering and a dedicated session-detail view are
+  not part of this implemented screen.
 
 ### Related requirements and diagrams
 
 FR-DIS-06, FR-DIS-07, FR-ANA-04.
-[Sequence diagram](../SD/SD_ReviewDistractionLog.puml),
-[domain model](../DM/DomainModel.md).
+[Sequence](../SD/SD_ReviewDistractionLog.puml),
+[API](../api/RESTAndWebSocket.md#6-distraction-log-phase-2-read-model),
+[persistence](../data/Persistence.md#distraction_log).
 
 ## 19. UC-16 — Capture session screenshot (Phase 3)
 

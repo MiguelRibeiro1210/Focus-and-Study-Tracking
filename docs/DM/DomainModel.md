@@ -130,14 +130,42 @@ of the target/rule facts needed to preserve history after rule edits/deletion.
 **Repository:** `BlockingPolicyRepository` (write side only).
 
 `DistractionLog` is a separate read model in `Progress & Analytics`. It records
-observations, decisions and outcomes; it never owns configured targets or
-makes blocking decisions. OS/browser integration is outside FST-008.
+observations, decisions and outcomes; it never owns configured targets or makes
+blocking decisions. Monitoring, suspension, website routing, persistence and
+log projection are implemented outside the pure domain. The decision rationale
+is in [ADR-006](../decisions/ADR-006-distraction-model.md).
 
-The [FST-008 documentation review](../decisions/ADR-006-distraction-model.md)
-records the scope and matching/validation defaults approved on 2026-11-26.
-The pure domain implementation was reviewed and approved on 2026-11-26. Its repository port and
-immutable `domain.readmodel.DistractionLog` contract have no persistence or OS
-dependencies; runtime monitoring and enforcement are still follow-on work.
+**Normalization and matching**
+
+- Display names are trimmed and required. Executable paths must be absolute for
+  their declared OS and normalize lexically without requiring a file on disk.
+  Process names are single executable names, not paths or wildcards.
+- Windows path/process comparisons ignore case; Linux/macOS comparisons retain
+  it. Preserve entered application values for display and use canonical values
+  for matching/duplicates; never apply the host OS's path syntax to another OS.
+- Application IDs are exact case-preserving literals: `windows:<AUMID>`,
+  `macos:<bundle ID>`, `flatpak:<app ID>`, or `snap:<instance.application>`.
+  Validate the namespace against the declared platform. Older path/process
+  snapshots remain readable without an application ID.
+- Websites accept bare DNS domains, not URLs, paths, ports, wildcards or IPs.
+  Normalize case, IDN to ASCII and a terminal DNS dot. `youtube.com` matches
+  itself and `music.youtube.com`, never `notyoutube.com` or
+  `youtube.com.example.org`. Observations must come from request hosts, not titles.
+- Application duplicate keys are platform/match-kind/canonical-value; website
+  keys are normalized domains. Changing name, action or enabled state does not
+  create a distinct target. Path precedes ID, then process name; the longest
+  matching website suffix wins. No insertion-order tie is needed.
+- App and website evaluations are independent. LOG/WARN site rules do not
+  override an application rule blocking the browser itself.
+- Transient PID/start-time context authorizes only the observed app instance,
+  not every process sharing its name/package. Recheck current eligibility and
+  rule state before and after native operations.
+
+Detection/outcome events preserve immutable configured/observed snapshots and
+correlation IDs, not raw handles, full URLs or payloads. LOG records detection;
+WARN adds feedback; BLOCK requests enforcement and records its actual outcome.
+The append-only event ledger and idempotent derived log are specified in
+[persistence](../data/Persistence.md#distraction_log).
 
 ### 3.3 Preferences — `AppSettings`
 
@@ -197,9 +225,9 @@ MVP or Phase 2 acceptance criteria.
 
 ## 4. Progress & Analytics read models
 
-These concepts are **read models**, not aggregates. `DailyProgress` and
-`DistractionLog` are updated by idempotent projections; `ProductivitySummary`
-is assembled on demand from retained persisted session and interval data.
+These concepts are **read models**, not aggregates. `DistractionLog` is updated
+by an idempotent projection; `DailyProgress` remains a planned streak read model.
+`ProductivitySummary` is assembled on demand from retained persisted session and interval data.
 
 | Read model | Identity | Composed of | Built from |
 |---|---|---|---|
@@ -210,16 +238,16 @@ is assembled on demand from retained persisted session and interval data.
 `ProductivitySummary` is assembled per query from completed `FocusSession`
 aggregates. Work and break values are derived from intervals owned by each
 aggregate; analytics has no direct association to `SessionInterval`. Its focus
-score compares recorded work time with planned work time. `DailyProgress` and
-`DistractionLog` remain separate persisted projections for streaks and Phase 2
-distraction review; distraction metrics are not part of the MVP analytics
-response.
+score compares recorded work time with planned work time. `DistractionLog` is
+persisted separately; `DailyProgress` and streak integration remain planned.
+Distraction metrics are not part of the analytics response.
 
 **Read-model rules**
 
 - Projections are idempotent: replaying an event must not duplicate rows or
   double-count values.
-- `DistractionLog` is append-only.
+- Distraction source events are append-only; the derived log gains a validated
+  outcome as delivery completes. Both expire with their owning sessions.
 - `DailyProgress` is one row per calendar day.
 - A day counts toward `HourStreak` when it has at least one completed work
   interval of 5 minutes or more.
@@ -234,13 +262,13 @@ response.
 |---|---|---|---|
 | `SessionStarted` | `FocusSession` | WebSocket, diagnostics | Timer screen update |
 | `SessionPaused` / `SessionResumed` | `FocusSession` | WebSocket | Timer screen update |
-| `SessionCompleted` | `FocusSession` | `DailyProgressProjection`, WebSocket | Daily progress and history |
+| `SessionCompleted` | `FocusSession` | WebSocket; planned daily-progress projection | Session history and future daily progress |
 | `SessionAbandoned` | `FocusSession` | History, diagnostics | Exclude from streaks; carries `BELOW_MINIMUM_FOCUS_TIME` when stopped below the five-minute minimum |
 | `IntervalCompleted` | `FocusSession` | WebSocket | Work/break transition with state and remaining-time snapshot |
 | `IntervalStarted` | `FocusSession` | WebSocket | Manually started pending interval with remaining-time snapshot |
-| `DistractionDetected` | `DistractionControl` | `DistractionLogProjection`, `DailyProgressProjection`, WebSocket | Log entry and distraction count |
-| `DistractionBlocked` | `DistractionControl` | `DistractionLogProjection`, WebSocket | Mark the log entry as blocked |
-| `DistractionBlockFailed` | `DistractionControl` | `DistractionLogProjection`, WebSocket | Record the failure reason |
+| `DistractionDetected` | `DistractionControl` | Distraction log projection | Durable detection entry |
+| `DistractionBlocked` | `DistractionControl` | Distraction log projection | Mark the log entry as blocked |
+| `DistractionBlockFailed` | `DistractionControl` | Distraction log projection | Record the failure reason |
 
 Events are written to the transactional outbox in the same commit as the
 aggregate update. A dispatcher processes them after commit; consumers must

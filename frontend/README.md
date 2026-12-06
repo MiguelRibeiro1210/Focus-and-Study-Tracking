@@ -79,7 +79,7 @@ Application data stays in the user's OS-specific FocusDesktop data directory
 across upgrades. Install a newer package over the existing installation to
 upgrade; do not remove that data directory if sessions, database, or token
 must be retained. The package smoke checklist is in
-`../docs/testing/FST-041-packaging.md`.
+`../docs/testing/packaging.md`.
 
 Set `FOCUSDESKTOP_DATA_DIR` to override the backend data directory. Otherwise
 the frontend reads the token from the same OS-specific directory as the backend:
@@ -98,50 +98,23 @@ npm run lint
 npm test
 ```
 
-## UI placeholders and data integration
+## UI and data integration
 
-The Overview summary is intentionally rendered with zero-valued placeholders. It
-does not represent measured activity yet. Its source is
-`src/pages/futureData.ts`:
+The backend owns sessions, timer profiles, preferences, rule storage, analytics,
+and distraction history. Overview focus/completed-session values use the summary
+API; the daily goal comes from saved settings. Timer duration overrides affect
+only the new session. The Overview blocked-distraction counter remains a
+placeholder and daily streaks/session-detail views remain future work.
 
-- `overviewSummary.focusSecondsToday` and `focusSecondsYesterday` feed today's
-  focus total and its comparison.
-- `overviewSummary.completedSessionsToday` and
-  `overviewSummary.distractionsBlockedToday` feed the two activity counts.
-- `overviewSummary.dailyGoalSeconds` feeds the goal total, remaining time, and
-  progress percentage. The UI safely shows 0% while the goal is zero.
+Distractions manages saved website/application rules and paginated history. Its
+installed-app catalog supports search, multi-selection, refresh and manual
+fallback; additions use the atomic batch API. Settings owns protection consent,
+browser connection/recovery and new-session setup navigation. Saving rules alone
+does not activate protection.
 
-`src/timer/TimerScreen.tsx` formats and displays these values. To implement the
-real summary later, provide values from a summary API or application state in
-place of the zero-valued `overviewSummary`; keep durations in seconds internally.
-The Overview's Work, Short, and Long inputs are local UI state in this component
-and do not currently configure a timer session.
-
-Session names are required when starting a focus session. The History page and
-Overview's recent-session list use the backend `GET /api/v1/sessions` endpoint;
-history filters by the session start date and terminal status. Project names
-are part of the persisted session and cannot be changed while that session is
-active.
-
-The History summary dashboard is in `src/pages/HistoryPage.tsx`; its
-range-wide pagination and calculations are in `src/pages/historyDashboard.ts`.
-Focus time and completed-session totals follow the selected range and status;
-the chart shows the last seven days, and best day uses all recorded sessions in
-the selected range. Distractions blocked remains the `distractionsBlocked: 0`
-placeholder in `summarizeHistory` until the app has a real tracking source; the
-card labels it “Not tracked yet.”
-
-Other future integration points are declared in `src/pages/futureData.ts`:
-
-- `distractionRules` uses `DistractionRule` and feeds the Distractions table.
-- `focusProfiles` uses `FocusProfile` for profile management.
-- `timerProfiles` uses `TimerProfile` for saved timer presets.
-- `ApplicationPreferences` describes the theme and automatic-next-session
-  settings.
-
-These collections are empty until backed by real data. Distraction profile
-management is a UI scaffold; unsupported actions display “Not implemented yet.”
-The boundary guidance in `src/pages/DistractionsPage.tsx` is static explanatory
-copy, not an active blocking or tracking feature. Settings controls currently
-change only their local presentation state and are not persisted or applied to
-the app.
+Use the [root README](../README.md#blocking-setup) for setup,
+[use cases](../docs/UseCases/UseCases.md) for screen behavior,
+[API reference](../docs/api/RESTAndWebSocket.md) for wire contracts, and
+[architecture](../docs/SystemArchitecture/Architecture.md#43-distraction-control)
+for runtime and platform limits. Keep those references current instead of
+maintaining duplicate implementation descriptions here.

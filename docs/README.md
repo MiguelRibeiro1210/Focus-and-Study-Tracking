@@ -29,12 +29,15 @@ the source of truth.
 | API | [REST and WebSocket API](api/RESTAndWebSocket.md) | Endpoints, DTOs, errors and live timer events |
 | Data | [Persistence](data/Persistence.md) | Schema, indexes, transactions, retention and migrations |
 | Quality | [Test strategy](testing/TestStrategy.md) | Test levels, privacy audit, coverage and CI gates |
-| Quality | [FST-044 packaging verification](testing/FST-044-packaging.md) | Packaged runtime checks and clean-install steps across supported platforms |
+| Quality | [Packaging verification](testing/packaging.md) | Packaged runtime checks and clean-install steps across supported platforms |
 | Decisions | [ADR-001 Local-first](decisions/ADR-001-LocalFirst.md) | Why the product never depends on a cloud service |
 | Decisions | [ADR-002 Spring Boot sidecar](decisions/ADR-002-SpringBootSidecar.md) | Why the core engine is a local Java process |
 | Decisions | [ADR-003 Tauri vs Electron](decisions/ADR-003-TauriVsElectron.md) | Desktop shell choice and trade-offs |
 | Decisions | [ADR-004 DDD layering](decisions/ADR-004-DDD-Layering.md) | Dependency rule and package structure |
 | Decisions | [ADR-005 H2 vs SQLite](decisions/ADR-005-H2VsSQLite.md) | Local database choice for the MVP |
+| Decisions | [ADR-006 Typed rules](decisions/ADR-006-distraction-model.md) | Why rules are typed, deterministic and separate from history |
+| Decisions | [ADR-010 Application suspension](decisions/ADR-010-ApplicationSuspension.md) | Why protection suspends observed instances with owned recovery |
+| Decisions | [ADR-011 Website protection](decisions/ADR-011-WebsiteProtection.md) | Why the consented proxy uses persistent routing and explicit restoration |
 | Reference | [Glossary](glossary.md) | Ubiquitous language and technical terms |
 
 ## Reading paths
@@ -87,28 +90,33 @@ the source of truth.
 - **Sequence diagrams:** messages are numbered (`autonumber`), error paths are
   explicit (`alt`/`else`), and transactional outbox events are dispatched only
   after the domain transaction commits.
-- **Colours:** diagrams intentionally use the default PlantUML palette with
-  light grey fills so they print well and match the examples in
-  [`DocExamples/`](DocExamples/).
+- **Colours:** use the default PlantUML palette with light grey fills for print readability.
 
-## Documentation status
+## Blocking documentation ownership
 
-| Area | Status | Notes |
-|---|---|---|
-| Vision and requirements | Complete | Ready for review |
-| Use cases | Complete | 18 use cases, 15 specified in detail |
-| Domain model | Complete | 5 bounded contexts, including Progress & Analytics as read models |
-| Architecture | Complete | Runtime, deployment and read-model projection views |
-| Sequence diagrams | Complete | 16 diagrams across 15 detailed flows, including pending-interval start and read-model projections |
-| System sequence diagrams | Complete | 7 actor/system flows |
-| API | Complete | REST + WebSocket contract |
-| Persistence | Complete | ER model and table definitions |
-| Test strategy | Complete | Levels, privacy audit and CI gates |
-| ADRs | Complete | 5 decisions recorded |
+| Question | Source of truth |
+| --- | --- |
+| How do I set it up? | [Project README](../README.md#blocking-setup) |
+| What can the learner do? | [Use cases](UseCases/UseCases.md) and [requirements](requirements/FunctionalRequirements.md#6-distraction-control-phase-2) |
+| How are identities normalized and matched? | [Domain model](DM/DomainModel.md#32-distraction-control--blockingpolicy) |
+| How do discovery, native adapters, guardians and routing work? | [Architecture](SystemArchitecture/Architecture.md#43-distraction-control) |
+| What are request/response shapes and errors? | [API](api/RESTAndWebSocket.md#5-blocking-rules-phase-2) |
+| How are rules and immutable logs stored or deleted? | [Persistence](data/Persistence.md) |
+| What is tested and what still needs native acceptance? | [Test strategy](testing/TestStrategy.md#10-blocking-verification) |
+| Why were the main design choices made? | ADR-006, ADR-010 and ADR-011 above |
+
+ADRs retain decisions and trade-offs. API details, UI behavior, test commands,
+and implementation histories do not need separate decision records. The older
+blocking delivery ADRs were consolidated into these references; their original
+versions remain in Git history. Existing decision numbers are retained so
+historical references stay understandable.
+
+Phase labels describe roadmap origin, not proof that every feature in a phase
+is pending or fully verified. Runtime implementation and native acceptance are
+separate; read the current limitations before claiming platform coverage.
 
 ## Related documents
 
 - [Project README](../README.md) — product overview and setup instructions
 - [Project board](../PROJECT_BOARD.md) — task tracking with `FST-*` identifiers
-- [Documentation examples](DocExamples/) — reference diagrams supplied with the
-  project; not part of the product documentation set
+- [Contributing](../CONTRIBUTING.md) — development and review conventions

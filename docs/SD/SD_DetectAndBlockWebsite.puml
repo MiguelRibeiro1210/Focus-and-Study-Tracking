@@ -9,16 +9,10 @@ participant "Session + consent + policy" as Current
 participant "Transactional event outbox" as Events
 participant "Requested origin" as Origin
 participant "Local feedback" as UI
-Learner -> Settings : explicit forwarding / temporary settings consent
-alt system proxy routing
-  Settings -> Settings : snapshot originals + persist ownership journal
-  Settings -> Browser : configure supported routing
-else explicit Linux Brave routing
-  Learner -> Settings : request existing-profile Brave setup
-  Settings --> Learner : close Brave within 60 seconds (no forced exit)
-  Learner -> Browser : close all Brave windows, including dev UI
-  Settings -> Browser : launch native Brave with PAC + verification address
-end
+ref over Learner, Proxy
+  SD_PersistentBrowserRouting.puml
+  Explicit consent, browser policies, owned settings and recovery.
+end ref
 Browser -> Proxy : verify local routing challenge
 note over Browser, Proxy
   Report unverified browsers / permissions explicitly.
@@ -58,12 +52,10 @@ loop session / policy reconciliation
   Proxy -> Current : recheck existing tunnel hosts
   Proxy -> Proxy : close only newly BLOCK-selected tunnels
 end
-Learner -> Settings : disable / stop application
-Settings -> Settings : compare-and-restore owned originals
-Settings -> Proxy : close after restoration
 note over Settings, Proxy
-  Independent lease restores settings after disconnect.
-  Restart recovers journals; concurrent user changes are preserved.
-  Native browser/OS verification is required before claiming support.
+  Connection, consent revocation and restoration follow
+  SD_PersistentBrowserRouting.puml.
+  Forwarding stops immediately on revocation;
+  cleanup completion requires acknowledgement.
 end note
 @enduml

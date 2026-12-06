@@ -1,5 +1,5 @@
 @startuml
-title FST-027 - Foreground monitoring lifecycle
+title Application foreground monitoring lifecycle
 autonumber
 participant "Dedicated scheduler" as Scheduler
 participant "DetectActiveApplicationUseCase" as Detect
@@ -17,7 +17,7 @@ alt running unexpired work interval
   Detect -> Sessions : recheck same session and interval
   alt still eligible
     Detect -> Status : OBSERVING or UNAVAILABLE
-    Detect --> Scheduler : optional observation for FST-028
+    Detect --> Scheduler : eligible observation for protection coordinator
   else eligibility changed
     Detect -> Status : IDLE
     Detect --> Scheduler : empty
@@ -28,6 +28,6 @@ else disabled / paused / break / stopped / expired
 end
 note over Detect, OS
   No titles, arguments or screenshots stored.
-  No blocking or successful outcome is claimed by FST-027.
+  Observation alone does not establish successful enforcement.
 end note
 @enduml

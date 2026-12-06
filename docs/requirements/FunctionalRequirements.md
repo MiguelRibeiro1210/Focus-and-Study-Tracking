@@ -228,24 +228,26 @@ Every requirement is traced to a use case and to the project board in
   generated. One policy is active in the initial version.
 - Website domains match themselves and subdomains at a dot boundary:
   `youtube.com` matches `music.youtube.com`, but not `notyoutube.com`.
-- App identification uses executable path or process name. Window-title
+- App identification uses executable path, namespaced application ID or process name. Window-title
   patterns are deferred and must not substitute for website host detection.
 - Monitoring requires session `RUNNING` and interval `WORK`; eligibility and
   the selected rule are rechecked before enforcement.
-- App-path rules precede app-process rules. For websites the most specific
+- App-path rules precede application IDs, then process-name rules. For websites the most specific
   matching domain wins. Duplicate canonical target keys are rejected.
-- Website blocks target a matched site, not the whole browser. Browser/OS
-  support and the concrete mechanism require FST-050 design approval.
+- Website blocks target a matched site, not the whole browser. The implemented loopback
+  proxy needs separate routing consent and per-browser connection checks;
+  remaining native/browser acceptance is tracked separately.
 - Monitoring stops within one tick after eligibility ends. Temporary
   restrictions introduced by adapters are released when protection ends.
 - A log entry references its session and preserves target/decision snapshots;
   outside-session capability diagnostics are not session detections.
 - Enforcement failures never silently report success or stop the timer.
 
-Matching/normalization defaults and frontend implications are documented in
-the [approved FST-008 design](../decisions/ADR-006-distraction-model.md).
-The pure domain implementation is approved; runtime adapters, storage/API
-and UI integration remain in their assigned follow-on stories.
+Matching/normalization belongs in the [domain model](../DM/DomainModel.md#32-distraction-control--blockingpolicy),
+setup and rule-editing behavior in [use cases](../UseCases/UseCases.md), and
+platform capabilities in [architecture](../SystemArchitecture/Architecture.md#43-distraction-control).
+Rules, application protection, website routing and distraction history are
+implemented; this does not establish coverage for every OS/browser variant.
 
 ## 7. Privacy and data control
 

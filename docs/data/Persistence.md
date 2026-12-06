@@ -70,7 +70,7 @@ a separate materialized history table.
 ### `blocking_policy` and `blocking_rule`
 
 FST-048 migration V5 creates the persisted policy and rule tables.
-See [ADR-007](../decisions/ADR-007-BlockingRuleManagement.md).
+The [API reference](../api/RESTAndWebSocket.md#5-blocking-rules-phase-2) owns the wire contract.
 
 FST-051 migration V12 extends `match_kind` with `APPLICATION_ID` for namespaced
 bundle/package IDs. Existing rows and canonical target keys are preserved.
@@ -90,6 +90,9 @@ one transaction; catalog discovery itself has no database table.
   `SYSTEM_PROXY` (the compatibility default) or `BRAVE`. JSON/CSV export includes
   the selection; delete-all resets it. V9 clears the older browser-only website
   consent so the wider system-proxy scope requires fresh acknowledgement.
+- Migration V11 clears previous website consent/enabled state and selects
+  automatic routing because persistent policies require expanded consent.
+  Rules and application-suspension consent are preserved.
 - FST-050 migration V7 adds `websites_enabled` (initially false) and nullable
   `website_consent_at`, with a check requiring consent while enabled. This is
   separate from suspension consent and shares the policy lock, export and reset
@@ -113,6 +116,14 @@ one transaction; catalog discovery itself has no database table.
   with zero rules. Export includes configured rules, not internal lock/key data.
   Listing order is creation timestamp then rule UUID; precedence remains a
   domain decision independent of display order.
+
+Reconstitute the policy through validated domain constructors. Keep the policy
+lock in an application port implemented using the existing transaction manager;
+do not introduce Spring lock types into the domain. Flush mutations before
+reading response DTOs. Preserve unchanged rule timestamps/IDs and update only
+changed/new rows. Translate recognized target-key conflicts to `DUPLICATE_RULE`,
+not arbitrary persistence errors. Listing reads committed data without runtime
+probes or mutation. Catalog discovery has no persisted table.
 
 ### `app_settings` and `timer_profile`
 
@@ -160,13 +171,16 @@ receipts independently of WebSocket delivery.
 FST-013 persists outbox records atomically with session writes. The dispatcher
 that processes pending records is tracked separately under FST-015.
 
-### `projection_event_receipt`
+### `projection_event_receipt` (planned)
 
-Each projection records `(projection_name, event_id)` under a unique
+This generic receipt table is a future design, not an applied migration. The
+implemented distraction worker uses its event ledger as receipts. Each future projection records `(projection_name, event_id)` under a unique
 constraint in the same transaction as its read-model update. This makes retries
 and explicit replays safe from duplicate increments.
 
-### `daily_progress`
+### `daily_progress` (planned)
+
+This streak read model is not created by the current migrations.
 
 One row per calendar day (`progress_date` unique). It stores completed sessions,
 focus/break seconds, distraction count, current streak and longest streak. It is
@@ -200,8 +214,7 @@ JSON and CSV exports include projected logs. Rule changes cannot alter recorded
 snapshots. Native handles, titles, full browsing URLs and traffic are excluded.
 
 `ProductivitySummary` is **not** a table. The MVP analytics endpoint assembles
-it per query from completed session and interval data. Distraction data is
-deferred until tracking is available; the summary does not depend on
+it per query from completed session and interval data. Distraction history is implemented separately; the analytics summary does not depend on
 `DailyProgress` or `DistractionLog`.
 
 ## 4. Phase 3 tables
@@ -271,21 +284,19 @@ system's current time zone. If that zone changes, rebuild daily projections from
 retained UTC session timestamps and outbox events so historical dates use the
 current zone consistently.
 
-## 8. Rebuild procedure
+## 8. Projection recovery and future rebuilds
 
-```text
-1. Pause the projection(s) being rebuilt.
-2. Clear only their read-model rows and matching projection_event_receipt rows.
-3. Replay all retained outbox events in occurred_at/event_id order to the
-   selected projections, including events already marked delivered.
-4. Recompute streaks and verify daily totals against retained session data.
-5. Resume the projections.
-```
+The distraction worker retries retained pending outbox events idempotently.
+The append-only distraction ledger keeps source facts and can rederive a
+correlated detection view as new events arrive. It is not a public rebuild API.
+Do not clear its ledger as if it were a disposable receipt table: the ledger
+also contains the immutable source evidence. See [distraction_log](#distraction_log)
+for locking, chronology and deletion rules. No recovery/replay operation may
+repeat native enforcement.
 
-The replay runner bypasses normal delivered-event filtering but uses the same
-projection code. Receipts make normal retries safe; clearing the selected
-projection's receipts allows a full rebuild. The rebuild must be deterministic
-and safe to run repeatedly.
+A full maintenance replay runner and daily-progress/streak rebuild remain future
+work. Such tooling must operate on retained source data under the relevant locks,
+be deterministic, and never recreate history removed by retention or deletion.
 
 ## 9. Related documents
 

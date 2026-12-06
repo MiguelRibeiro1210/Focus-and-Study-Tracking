@@ -22,11 +22,13 @@ that saving a rule guarantees protection.
 | 10 | UC-10 Configure timer settings | [`SD_ConfigureTimerSettings.puml`](SD_ConfigureTimerSettings.puml) | [`SD_ConfigureTimerSettings.svg`](SD_ConfigureTimerSettings.svg) | UI, `SettingsController`, `UpdateTimerSettingsUseCase`, `AppSettings`, `TimerPreferences` |
 | 11 | UC-11 Configure application settings | [`SD_ConfigureApplicationSettings.puml`](SD_ConfigureApplicationSettings.puml) | [`SD_ConfigureApplicationSettings.svg`](SD_ConfigureApplicationSettings.svg) | UI, `SettingsController`, `UpdateApplicationSettingsUseCase`, `AppSettings` |
 | 12 | UC-12 Manage blocking rules | [`SD_ManageBlockingRules.puml`](SD_ManageBlockingRules.puml) | [`SD_ManageBlockingRules.svg`](SD_ManageBlockingRules.svg) | UI, `BlockingRuleController`, `ManageBlockingRulesUseCase`, `BlockingPolicy` |
-| 13 | UC-13 Detect distracting application | [`SD_DetectDistraction.puml`](SD_DetectDistraction.puml) | [`SD_DetectDistraction.svg`](SD_DetectDistraction.svg) | Active-window monitor, `BlockingPolicy`, policy service, event publisher, projections, WebSocket |
-| 14 | UC-14 Block distracting application | [`SD_BlockDistraction.puml`](SD_BlockDistraction.puml) | [`SD_BlockDistraction.svg`](SD_BlockDistraction.svg) | `BlockDistractionUseCase`, platform blocker, event publisher, projection |
+| 13 | UC-13 Detect distracting application | [`SD_ApplicationMonitoring.puml`](SD_ApplicationMonitoring.puml) | [`SD_ApplicationMonitoring.svg`](SD_ApplicationMonitoring.svg) | Dedicated scheduler, session eligibility, `ActiveApplicationPort`, safe capability status |
+| 14 | UC-14 Block distracting application | [`SD_ApplicationSuspension.puml`](SD_ApplicationSuspension.puml) | [`SD_ApplicationSuspension.svg`](SD_ApplicationSuspension.svg) | Protection coordinator, native guardian, owned instance, reconciliation and event recorder |
 | 15 | UC-15 Review distraction log | [`SD_ReviewDistractionLog.puml`](SD_ReviewDistractionLog.puml) | [`SD_ReviewDistractionLog.svg`](SD_ReviewDistractionLog.svg) | UI, `DistractionController`, query use case, `DistractionLogReadRepository` |
 | 16 | UC-13/14 Detect and block website (FST-050) | [`SD_DetectAndBlockWebsite.puml`](SD_DetectAndBlockWebsite.puml) | [`SD_DetectAndBlockWebsite.svg`](SD_DetectAndBlockWebsite.svg) | Consented loopback PAC/proxy, policy, outcomes and owned settings recovery |
-| 17 | Release introduced protection | [`SD_ReleaseDistractionProtection.puml`](SD_ReleaseDistractionProtection.puml) | [`SD_ReleaseDistractionProtection.svg`](SD_ReleaseDistractionProtection.svg) | Session/rule changes, coordinator, app/website adapters, cleanup registry |
+| 17 | Automatic routing and owned restoration | [`SD_PersistentBrowserRouting.puml`](SD_PersistentBrowserRouting.puml) | [`SD_PersistentBrowserRouting.svg`](SD_PersistentBrowserRouting.svg) | Settings, authorized guardian, browser policies, stable proxy and recovery journal |
+| 18 | Select installed applications | [`SD_SelectApplications.puml`](SD_SelectApplications.puml) | [`SD_SelectApplications.svg`](SD_SelectApplications.svg) | Catalog providers, picker, atomic rule batch |
+| 19 | Check blocking before session start | [`SD_StartSessionBlockingSetup.puml`](SD_StartSessionBlockingSetup.puml) | [`SD_StartSessionBlockingSetup.svg`](SD_StartSessionBlockingSetup.svg) | Timer draft, readiness APIs, setup/continue/cancel |
 
 ## 2. Conventions
 
@@ -35,10 +37,9 @@ that saving a rule guarantees protection.
   idempotent dispatcher processes them after commit.
 - **Read models:** analytics and distraction-log queries go through read-model
   ports. They never load aggregates or run domain rules.
-- **Projections:** `SessionCompleted`, `DistractionDetected`,
-  `DistractionBlocked` and `DistractionBlockFailed` are consumed by idempotent
-  projections. A projection failure is logged and retried or replayed; it does
-  not roll back the write-side transaction.
+- **Projections:** distraction events feed an idempotent log worker. A failed
+  projection is retried without repeating enforcement. Daily-progress/streak
+  projection remains planned and is shown only as a future flow.
 - **WebSocket:** live updates are best-effort snapshots emitted after committed
   state changes. The client reconciles by reading the authoritative snapshot
   after reconnect and polls the active session every 30 seconds while running.
@@ -47,47 +48,43 @@ that saving a rule guarantees protection.
   defined in [`../api/RESTAndWebSocket.md`](../api/RESTAndWebSocket.md); they are
   outside the happy-path scope of most diagrams. Distraction flows explicitly
   include rejection/capability boundaries.
-- **Privacy:** no sequence sends productivity data outside the workstation.
+- **Privacy:** productivity records remain local. The consented website proxy
+  may forward only client-requested traffic; see [ADR-011](../decisions/ADR-011-WebsiteProtection.md).
 
 ## 3. Read-model flows
 
 ### Session completion
 
 `SD_StopSession` records `SessionCompleted` or `SessionAbandoned` in the outbox
-in the same transaction as the aggregate save. The dispatcher invokes
-`DailyProgressProjection` after commit. Replaying an event is idempotent.
+in the same transaction as the aggregate save. The session dispatcher publishes
+timer snapshots after commit. Any daily-progress participant shown in older
+session diagrams represents the planned streak integration.
 
-### Distraction detection
+### Distraction detection and outcomes
 
-`SD_DetectDistraction` shows the write side publishing `DistractionDetected`.
-Two projections react:
+`SD_ApplicationMonitoring` shows foreground observation and eligibility checks;
+`SD_ApplicationSuspension` shows committed detection, current decision checks,
+owned suspension, reconciliation and restoration. `SD_DetectAndBlockWebsite`
+shows host-based proxy decisions, while `SD_PersistentBrowserRouting` owns
+browser connection, permission and network-setting recovery.
 
-- `DistractionLogProjection` upserts the append-only log entry.
-- `DailyProgressProjection` increments the day's distraction count.
+`SD_ReviewDistractionLog` shows the dedicated worker projecting immutable
+snapshots after commit. The ledger is append-only; the derived detection view
+gains only a validated outcome. Replay never invokes native enforcement.
+Distraction events do not feed the session WebSocket or an implemented daily
+streak projection. Status/history polling exposes feedback and recorded results.
 
-The log entry records the typed observation and `BlockingDecision`. The write
-side never writes the log repository directly.
-
-### Block outcome
-
-`SD_BlockDistraction` shows eligibility revalidation, application enforcement,
-success/failure events and post-commit projection. `SD_DetectAndBlockWebsite`
-shows the selected loopback proxy flow with separate consent and network-setting
-recovery (ADR-011). `SD_ReleaseDistractionProtection` shows cleanup on
-session/rule changes. OS/browser actions and event commits are not atomic;
-outbox notification delivery must not repeat enforcement.
-
-Website native browser/OS coverage must be verified separately. The
-[approved FST-008 design](../decisions/ADR-006-distraction-model.md) identifies
-agreed scope, matching defaults and workflow stage gates.
+The [test strategy](../testing/TestStrategy.md#10-blocking-verification) separates
+automated fixtures, native evidence and remaining browser/platform acceptance.
 
 ### Analytics and streaks
 
 `SD_ViewAnalytics` queries completed sessions and their persisted work/break
 intervals and assembles `ProductivitySummary`. Distraction metrics are deferred
 until Phase 2 tracking data exists.
-`SD_CalculateDailyStreak` reads `DailyProgress` and computes `HourStreak`.
-Both flows are read-only and can run while a session is active.
+`SD_CalculateDailyStreak` describes the planned `DailyProgress`/`HourStreak`
+read flow; it is not implemented acceptance evidence. Analytics queries are
+read-only and can run while a session is active.
 
 ## 4. Related documents
 

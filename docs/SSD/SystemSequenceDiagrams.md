@@ -21,10 +21,10 @@ The Phase 2 monitoring and block flows are documented as detailed sequence
 diagrams, not as SSDs, because the Operating System is an actor and the flows
 are internal to the running system:
 
-- [`SD_DetectDistraction.puml`](../SD/SD_DetectDistraction.puml)
-- [`SD_BlockDistraction.puml`](../SD/SD_BlockDistraction.puml)
+- [`SD_ApplicationMonitoring.puml`](../SD/SD_ApplicationMonitoring.puml)
+- [`SD_ApplicationSuspension.puml`](../SD/SD_ApplicationSuspension.puml)
 - [`SD_DetectAndBlockWebsite.puml`](../SD/SD_DetectAndBlockWebsite.puml)
-- [`SD_ReleaseDistractionProtection.puml`](../SD/SD_ReleaseDistractionProtection.puml)
+- [`SD_PersistentBrowserRouting.puml`](../SD/SD_PersistentBrowserRouting.puml)
 
 ## 2. How to read an SSD
 
